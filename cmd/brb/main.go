@@ -25,6 +25,11 @@ func main() {
 		fmt.Print(help)
 		return
 	}
+	// fish runs this around every command; it must not look for the repo
+	if os.Args[1] == "prompt-spacing" {
+		promptSpacing(os.Args[2:])
+		return
+	}
 	// these work without the repo: the shell runs the first, the live system the second
 	if os.Args[1] == "icons" || os.Args[1] == "install" {
 		do := icons
