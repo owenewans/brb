@@ -1,5 +1,24 @@
+diff --git a/cmd/afk-gui/paste.go b/cmd/afk-gui/paste.go
+index c69db04..4940115 100644
+--- a/cmd/afk-gui/paste.go
++++ b/cmd/afk-gui/paste.go
+@@ -15,6 +15,14 @@ import (
+ 	"time"
+ )
+ 
++func init() {
++	// WebKit2GTK's DMABUF renderer on NVIDIA+Wayland blurs surfaces/text on resize
++	// and spikes CPU; disable it unless explicitly set by the user.
++	if _, ok := os.LookupEnv("WEBKIT_DISABLE_DMABUF_RENDERER"); !ok {
++		os.Setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
++	}
++}
++
+ // ClipboardItem is what ClipboardPaste hands to the webview: either files/images
+ // read straight from the Wayland clipboard, or plain text.
+ type ClipboardItem struct {
 diff --git a/internal/gui/web/app.css b/internal/gui/web/app.css
-index 9d21581..a5b7253 100644
+index 9d21581..9a4b00e 100644
 --- a/internal/gui/web/app.css
 +++ b/internal/gui/web/app.css
 @@ -876,6 +876,8 @@
@@ -7,7 +26,7 @@ index 9d21581..a5b7253 100644
  @font-face { font-family: "Inter Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("inter-cyrillic-wght-normal.woff2") format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
  html, body, #root { height: 100%; }
 +:root, .light, .dark { --font-sans: system-ui, "Google Sans Flex", sans-serif; --font-mono: "JetBrainsMono Nerd Font", ui-monospace, monospace; }
-+body { -webkit-font-smoothing: subpixel-antialiased; text-rendering: geometricPrecision; }
++body { -webkit-font-smoothing: subpixel-antialiased; }
  body { margin: 0; overflow: hidden; }
  [hidden] { display: none !important; }
  :root { --afk-warn: #fcd34d; --afk-danger: #f87171; --afk-top: env(safe-area-inset-top); --afk-bottom: env(safe-area-inset-bottom); }
