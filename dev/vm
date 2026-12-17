@@ -52,6 +52,13 @@ def env():
     if os.path.isdir(local):
         e["QEMU_MODULE_DIR"] = os.path.join(local, "qemu")
         e["LD_LIBRARY_PATH"] = local + (":" + e["LD_LIBRARY_PATH"] if e.get("LD_LIBRARY_PATH") else "")
+    # started from somewhere that is not the desktop's own terminal (an editor's, an agent's): the window goes to
+    # the desktop that runs, instead of qemu saying 'OpenGL is not supported by display backend gtk'
+    run = e.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    if not e.get("WAYLAND_DISPLAY") and not e.get("DISPLAY") and os.path.isdir(run):
+        socks = sorted(f for f in os.listdir(run) if f.startswith("wayland-") and not f.endswith(".lock"))
+        if socks:
+            e["WAYLAND_DISPLAY"] = socks[0]
     return e
 
 
