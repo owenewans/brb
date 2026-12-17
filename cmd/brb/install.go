@@ -574,7 +574,10 @@ func (in *installer) event(l string) {
 		in.packages[0]++
 		in.tail = append(in.tail[max(0, len(in.tail)-3):], rest)
 	case "written":
-		in.written, _ = strconv.ParseInt(strings.TrimSpace(rest), 10, 64)
+		// what the new system takes on its disk; xbps clears its own files on the way, so this would fall back
+		// now and then, and a count of what is written never goes down
+		n, _ := strconv.ParseInt(strings.TrimSpace(rest), 10, 64)
+		in.written = max(in.written, n)
 	case "check":
 		state, text, _ := strings.Cut(rest, " ")
 		if state == "ok" {
