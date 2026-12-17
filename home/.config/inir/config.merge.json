@@ -152,7 +152,7 @@
       "enableSpicetify": false,
       "enableSteam": false,
       "enablePearDesktop": false,
-      "enableCava": false,
+      "enableCava": true,
       "terminals": {
         "kitty": true,
         "alacritty": false,
