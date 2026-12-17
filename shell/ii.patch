@@ -285,6 +285,31 @@ index fcbc507..8fac3ae 100644
          if (root.groupStyle === "separated") return name !== "divisor"
  
          // Preserve the Material hierarchy in joined mode: the section keeps
+diff --git a/families/ii/sidebar/SidebarHost.qml b/families/ii/sidebar/SidebarHost.qml
+index 1a01c9f..ac6a257 100644
+--- a/families/ii/sidebar/SidebarHost.qml
++++ b/families/ii/sidebar/SidebarHost.qml
+@@ -36,6 +36,11 @@ Scope {
+         : GlobalStates.sidebarLeftPresentationOutput
+     readonly property bool otherRoleOpen: root.otherSemanticRoleOpen
+         && root.otherRoleTargetOutput === root._screenName
++    // something opened over the sidebar that types: the search, the clipboard, the cheatsheet, the window
++    // switcher. The sidebar stays open but lets that have the keyboard (both asking for it alone left the
++    // keys with the sidebar, so a search typed into afk's box)
++    readonly property bool overlayOnTop: GlobalStates.overviewOpen || GlobalStates.clipboardOpen
++        || GlobalStates.cheatsheetOpen || GlobalStates.altSwitcherOpen
+     // Temporary editor mapping is deliberately independent from
+     // `_sidebarShown`. That flag belongs only to semantic open/close animation
+     // state; sharing it makes the next real opening skip its configured pose.
+@@ -602,7 +607,7 @@ Scope {
+         WlrLayershell.keyboardFocus: PolkitService.active ? WlrKeyboardFocus.None : ShellEditSession.active
+             || !root.roleOpen || root.roleHoldOpen
+             ? WlrKeyboardFocus.None
+-            : root.otherRoleOpen ? WlrKeyboardFocus.OnDemand
++            : root.otherRoleOpen || root.overlayOnTop ? WlrKeyboardFocus.OnDemand
+             : WlrKeyboardFocus.Exclusive
+         color: "transparent"
+         // A closed transparent Overlay surface still prevents direct scanout.
 diff --git a/families/ii/sidebarLeft/SidebarLeft.qml b/families/ii/sidebarLeft/SidebarLeft.qml
 index 392efb0..f7c5591 100644
 --- a/families/ii/sidebarLeft/SidebarLeft.qml
