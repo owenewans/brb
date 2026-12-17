@@ -20,7 +20,9 @@
 Everything lives in $BRB_CACHE/vm (by default ~/.cache/brb/vm): the disk, the sockets, the log. The stick is
 $BRB_CACHE/brb.iso (install/iso.sh). Nothing here needs root, and nothing outside that folder is touched.
 BRB_VM_CPUS, BRB_VM_MEM and BRB_VM_DISK change the machine (8, 8G, 96G); BRB_VM_FULL=1 opens it full screen.
-The window takes the keyboard (Super too) while the pointer is over it; ctrl+alt+g lets it go.
+On Hyprland the window has the whole keyboard (Super too) while it has the focus: dev/vm puts Hyprland in a
+submap without binds (your "virtual-machine" one if there is one) and back when the focus goes. Click outside
+the window to get the keyboard back, or Super+Alt+F1 when your config has it.
 
 qemu needs virtio-vga-gl and a display (gtk or egl-headless). When the system's qemu has no such modules, put them
 in $BRB_CACHE/qemu/root (the packages qemu-hw-display-virtio-*, qemu-ui-*, virglrenderer and vte3, unpacked);
@@ -107,6 +109,9 @@ def qemu(extra, window=False, gl=True):
     args += extra
     log = open(os.path.join(DIR, "qemu.log"), "a")
     p = subprocess.Popen(args, env=env(), stdout=log, stderr=log, start_new_session=True)
+    if window and hypr_dir():
+        subprocess.Popen([os.path.abspath(sys.argv[0]), "_hypr", str(p.pid)], stdout=log, stderr=log,
+                         stdin=subprocess.DEVNULL, start_new_session=True)
     for _ in range(100):
         if os.path.exists(QMP) and running():
             return p
@@ -114,6 +119,103 @@ def qemu(extra, window=False, gl=True):
             die("qemu stopped, see " + os.path.join(DIR, "qemu.log"))
         time.sleep(0.1)
     return p
+
+
+def hypr_dir():
+    run = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+    if not sig:
+        try:
+            dirs = [d for d in os.listdir(os.path.join(run, "hypr")) if os.path.exists(os.path.join(run, "hypr", d, ".socket2.sock"))]
+            sig = max(dirs, key=lambda d: os.path.getmtime(os.path.join(run, "hypr", d)))
+        except (OSError, ValueError):
+            return None
+    d = os.path.join(run, "hypr", sig)
+    return d if os.path.exists(os.path.join(d, ".socket2.sock")) else None
+
+
+def hypr_watch(qpid):
+    """Hyprland: while the VM's window has the focus, a submap without binds, so every key goes to the VM"""
+    d = hypr_dir()
+    e = dict(os.environ, HYPRLAND_INSTANCE_SIGNATURE=os.path.basename(d))
+
+    def ctl(*a):
+        return subprocess.run(["hyprctl", *a], env=e, capture_output=True, text=True).stdout
+
+    def alive():
+        try:
+            os.kill(qpid, 0)
+            return True
+        except OSError:
+            return False
+
+    addr = None
+    for _ in range(300):
+        if not alive():
+            return
+        try:
+            addr = next((c["address"] for c in json.loads(ctl("-j", "clients")) if c.get("pid") == qpid), None)
+        except ValueError:
+            pass
+        if addr:
+            break
+        time.sleep(0.1)
+    if not addr:
+        return
+    addr = addr.removeprefix("0x")
+    try:
+        name = "virtual-machine" if any(b.get("submap") == "virtual-machine" for b in json.loads(ctl("-j", "binds"))) else "brb-vm"
+    except ValueError:
+        name = "brb-vm"
+
+    def submap(m):
+        # Hyprland with a Lua config takes Lua; the older one the plain words
+        if ctl("dispatch", f'hl.dsp.submap("{m}")').strip() != "ok":
+            ctl("dispatch", "submap", m)
+
+    inside = False
+    told = False
+
+    def focus(active):
+        nonlocal inside, told
+        want = active == addr
+        if want != inside:
+            submap(name if want else "reset")
+            inside = want
+            if want and not told:
+                told = True
+                subprocess.Popen(["notify-send", "-a", "brb VM", "The VM has the keyboard",
+                                  "Click outside its window to get it back"], env=e,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    try:
+        active = json.loads(ctl("-j", "activewindow") or "{}").get("address", "").removeprefix("0x")
+    except ValueError:
+        active = ""
+    focus(active)
+    s = socket.socket(socket.AF_UNIX)
+    s.connect(os.path.join(d, ".socket2.sock"))
+    s.settimeout(1)
+    buf = b""
+    try:
+        while alive():
+            try:
+                chunk = s.recv(65536)
+            except socket.timeout:
+                continue
+            if not chunk:
+                break
+            buf += chunk
+            *lines, buf = buf.split(b"\n")
+            for line in lines:
+                ev, _, data = line.decode(errors="replace").partition(">>")
+                if ev == "activewindowv2":
+                    focus(data.strip())
+                elif ev == "submap":
+                    inside = data.strip() == name   # Super+Alt+F1 by hand: leave it that way until the next focus
+    finally:
+        if inside:
+            submap("reset")
 
 
 def rendernode():
@@ -299,6 +401,8 @@ def main():
                 Monitor().cmd("quit")
             except Exception:
                 os.kill(pid, 15)
+    elif c == "_hypr":
+        hypr_watch(int(a[1]))
     elif c == "ssh":
         ssh(a[1:])
     elif c == "push":
