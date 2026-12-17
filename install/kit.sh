@@ -74,6 +74,11 @@ rm -f "$kit"/void/*-repodata
 xbps xbps-rindex -a "$kit"/void/*.xbps >"$tmp/log" 2>&1 || { tail -n 20 "$tmp/log" >&2; exit 1; }
 xbps xbps-rindex -r "$kit/void" >/dev/null # older versions
 
+# the installer's console font: the live system has only small ones
+ter=$(ls "$kit"/void/terminus-font-*.xbps | tail -n 1)
+tar -I zstd -xOf "$ter" ./usr/share/kbd/consolefonts/ter-v32n.psf.gz >"$kit/tools/ter-v32n.psf.gz"
+tar -I zstd -xOf "$ter" ./usr/share/kbd/consolefonts/ter-v24n.psf.gz >"$kit/tools/ter-v24n.psf.gz"
+
 say "Does it all install without the network?"
 xbps xbps-install -r "$root" -i -R "$kit/brb" -R "$kit/void" -n "${want[@]}" "${own[@]}" >"$tmp/plan" ||
     { tail -n 20 "$tmp/plan" >&2; exit 1; }

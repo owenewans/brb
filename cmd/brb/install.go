@@ -103,6 +103,7 @@ func install(args []string) error {
 		return err
 	}
 	defer t.restore()
+	defer console(kit)()
 	fmt.Print("\033[?25l\033[?1049h")
 	defer fmt.Print("\033[?1049l\033[?25h")
 	keys := make(chan string, 16)
@@ -207,10 +208,10 @@ func (in *installer) choose(keys chan string, sig chan os.Signal) screenFn {
 		line(&b, "Everything on the disk you pick will be erased.")
 		line(&b, "")
 		for i, d := range in.disks {
-			row := fmt.Sprintf("%-28s %9s  %-5s %s", trim(orDash(d.Model), 28), human(d.Size), orDash(d.Tran), d.Path)
+			row := fmt.Sprintf("%-28s %9s  %-5s %s", trim(d.name(), 28), human(d.Size), orDash(d.Tran), d.Path)
 			switch {
 			case d.Busy != "":
-				line(&b, dim+"    "+row+"  ("+d.Busy+")"+reset)
+				line(&b, dim+"    "+row+"  "+d.Busy+reset)
 			case i == in.pick:
 				line(&b, accent+" ►  "+reset+inverse+" "+row+" "+reset)
 			default:
@@ -270,7 +271,7 @@ func (in *installer) confirm(keys chan string, sig chan os.Signal) screenFn {
 		in.header(&b, 3, "Erase")
 		line(&b, red+bold+"Everything on this disk will be erased:"+reset)
 		line(&b, "")
-		line(&b, fmt.Sprintf("    %s%s%s, %s, %s", bold, orDash(d.Model), reset, human(d.Size), d.Path))
+		line(&b, fmt.Sprintf("    %s%s%s, %s, %s", bold, d.name(), reset, human(d.Size), d.Path))
 		for _, p := range d.Parts {
 			line(&b, dim+"      "+p+reset)
 		}
@@ -791,9 +792,9 @@ func listDisks() []disk {
 		case n.Ro:
 			d.Busy = "read-only"
 		case busy:
-			d.Busy = "in use: something on it is mounted"
+			d.Busy = "mounted"
 		case n.Size < 64e9:
-			d.Busy = "smaller than 64 GB"
+			d.Busy = "under 64 GB"
 		}
 		disks = append(disks, d)
 	}
@@ -876,6 +877,14 @@ func wrap(s string, n int) []string {
 		cur += w
 	}
 	return append(out, cur)
+}
+
+// a disk that does not say what it is (virtual ones) is still a disk
+func (d disk) name() string {
+	if d.Model == "" {
+		return "Unnamed disk"
+	}
+	return d.Model
 }
 
 func orDash(s string) string {
@@ -992,4 +1001,35 @@ func readKeys(keys chan string) {
 			keys <- string(c)
 		}
 	}
+}
+
+// console makes the bare Linux console look like brb for the installer: the
+// palette of the installed system, and Terminus big enough for the screen
+// (the live system starts with an 8x16 font, tiny at 1080p). What it returns
+// puts the colours back.
+func console(kit string) func() {
+	if os.Getenv("TERM") != "linux" {
+		return func() {}
+	}
+	if cols, _ := termSize(); cols >= 150 {
+		font := "ter-v32n.psf.gz"
+		if cols < 200 {
+			font = "ter-v24n.psf.gz"
+		}
+		if f := filepath.Join(kit, "tools", font); fileExists(f) {
+			cmd := exec.Command("setfont", f)
+			cmd.Stdin, cmd.Stdout = os.Stdin, os.Stdout
+			cmd.Run()
+		}
+	}
+	p, err := palette(filepath.Join(kit, "repo"), os.Getenv("HOME"))
+	if err != nil {
+		return func() {}
+	}
+	var b strings.Builder
+	for i, n := range strings.Fields("base red green yellow slate accent cyan text outline red_hi green_hi yellow_hi accent accent_hi cyan_hi strong") {
+		fmt.Fprintf(&b, "\033]P%X%s", i, strings.TrimPrefix(p[n], "#"))
+	}
+	os.Stdout.WriteString(b.String() + "\033[2J")
+	return func() { os.Stdout.WriteString("\033]R") }
 }
