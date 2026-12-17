@@ -6,7 +6,7 @@
 #
 # BRB_ERASE must repeat the disk, BRB_BACKUP is the folder backup.sh made (none: a clean home), BRB_CHECKED=1 says
 # the kit and the backup were already checked against their sums. Lines starting with @ are for the screens:
-#   @step ID TEXT   @packages N   @heavy N   @unpacked NAME   @configuring NAME   @package NAME   @written BYTES   @check ok|bad TEXT   @fail TEXT   @done
+#   @step ID TEXT   @packages N   @heavy N   @unpacked NAME   @package NAME   @written BYTES   @building 1|0   @check ok|bad TEXT   @fail TEXT   @done
 set -euo pipefail
 export LC_ALL=C.UTF-8
 here=$(cd "$(dirname "$0")" && pwd)
@@ -74,7 +74,12 @@ trap '[ -n "$keep" ] || umount -R "$mnt" 2>/dev/null || :' EXIT
 exec > >(tee -a "$log") 2>&1
 # how much is written, for the screens; it ends with this script
 # (its own rules: nothing mounted yet is not an error, and its failures are not the install's)
-(trap - ERR EXIT; set +e +o pipefail; while sleep 2; do findmnt -bno USED "$mnt" 2>/dev/null | sed 's/^/@written /'; done) &
+(trap - ERR EXIT; set +e +o pipefail; while sleep 2; do
+    findmnt -bno USED "$mnt" 2>/dev/null | sed 's/^/@written /'
+    # dkms building nvidia's driver for the kernel: minutes in which xbps says nothing (what it does say comes
+    # through the pipe in blocks, so its own 'configuring' line arrives only after the build)
+    if grep -qsx dkms /proc/[0-9]*/comm; then echo "@building 1"; else echo "@building 0"; fi
+done) &
 watcher=$!
 trap 'kill $watcher 2>/dev/null; [ -n "$keep" ] || umount -R "$mnt" 2>/dev/null || :' EXIT
 
@@ -121,7 +126,7 @@ echo "@packages $(printf '%s\n' "$plan" | wc -l)"
 echo "@heavy $(printf '%s\n' "$plan" | grep -c -- '-dkms-')"
 # xbps unpacks everything first and sets it up after, so the screens count both rounds
 XBPS_ARCH=x86_64 "$xbps" -r "$mnt" -i "${repos[@]}" -y "${want[@]}" "${own[@]}" |
-    sed -u -n -e 's/^\(.*\): unpacking \.\.\.$/@unpacked \1/p' -e 's/^\(.*\): configuring \.\.\.$/@configuring \1/p' \
+    sed -u -n -e 's/^\(.*\): unpacking \.\.\.$/@unpacked \1/p' \
         -e 's/^\(.*\): installed successfully\.$/@package \1/p'
 fstab # base-files may have put its own
 in_new() { chroot "$mnt" /usr/bin/env -i PATH=/usr/bin:/usr/sbin HOME=/root LANG=C.UTF-8 TERM="${TERM:-linux}" "$@"; }

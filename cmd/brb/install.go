@@ -559,18 +559,18 @@ func (in *installer) event(l string) {
 		in.packages[1], _ = strconv.Atoi(rest)
 	case "heavy":
 		in.heavy, _ = strconv.Atoi(strings.TrimSpace(rest))
-	case "configuring":
-		if strings.Contains(rest, "-dkms-") {
+	case "building": // 1 while dkms runs, 0 when it does not
+		switch on := strings.TrimSpace(rest) == "1"; {
+		case on && in.building.IsZero():
 			in.building = time.Now()
+		case !on && !in.building.IsZero():
+			in.built++
+			in.building = time.Time{}
 		}
 	case "unpacked":
 		in.unpacked++
 		in.tail = append(in.tail[max(0, len(in.tail)-3):], rest)
 	case "package":
-		if strings.Contains(rest, "-dkms-") && !in.building.IsZero() {
-			in.built++
-			in.building = time.Time{}
-		}
 		in.packages[0]++
 		in.tail = append(in.tail[max(0, len(in.tail)-3):], rest)
 	case "written":
@@ -627,7 +627,8 @@ func (in *installer) packagesDone() float64 {
 	if !in.building.IsZero() {
 		build += min(0.9, time.Since(in.building).Seconds()/240) / float64(in.heavy)
 	}
-	return min(1, unpack+0.30*setup+0.30*build)
+	// the kernel's own hooks may run dkms again, on top of the packages counted
+	return min(1, unpack+0.30*setup+0.30*min(1, build))
 }
 
 // ---------------------------------------------------------------- checks before anything
