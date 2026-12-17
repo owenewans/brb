@@ -172,6 +172,8 @@ chown -R "$uid:$gid" "$home"
 # as the user, without pam: there is no session yet
 in_home() { chroot --userspec="$uid:$gid" "$mnt" /usr/bin/env -i PATH="/home/$user/.local/bin:/usr/bin" HOME="/home/$user" USER="$user" LANG=C.UTF-8 BRB_ROOT="/home/$user/.brb" /bin/sh -c "cd; $1"; }
 in_new env BRB_ROOT="/home/$user/.brb" "/home/$user/.local/bin/brb" system
+# brb's grey wallpaper with a grey palette to match; a colourful one wants Palette: Auto in the settings
+in_home 'f=.config/inir/config.json; jq --arg w "$HOME/Pictures/Wallpapers/monochrome-dark.png" ".background.wallpaperPath = \$w | .appearance.palette.type = \"scheme-monochrome\"" $f >$f.new && mv $f.new $f'
 in_home "dbus-run-session -- brb apply"
 in_home "mkdir -p Documents Downloads Music Pictures Videos"
 
