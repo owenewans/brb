@@ -62,6 +62,9 @@ type installer struct {
 	current  int
 	packages [2]int // set up, of how many
 	unpacked int
+	heavy    int       // packages that build a driver for the kernel: minutes each
+	built    int       // ...of them done
+	building time.Time // since when one is being built; zero when none
 	exitOK   bool
 	written  int64
 	tail     []string
@@ -364,12 +367,13 @@ func (in *installer) password(keys chan string, sig chan os.Signal) screenFn {
 
 func (in *installer) run(keys chan string, sig chan os.Signal) screenFn {
 	in.steps = []runStep{
+		// by the time each takes, measured on a clean install in a VM
 		{"disk", "Prepare the disk", 0.02, ""},
-		{"packages", "Install the system", 0.55, ""},
+		{"packages", "Install the system", 0.80, ""},
 		{"account", "Make your account", 0.01, ""},
 		{"files", "Bring back your files", 0.18, ""},
-		{"desktop", "Set up the desktop", 0.09, ""},
-		{"boot", "Set up the boot", 0.13, ""},
+		{"desktop", "Set up the desktop", 0.07, ""},
+		{"boot", "Set up the boot", 0.06, ""},
 		{"verify", "Check the new system", 0.02, ""},
 	}
 	if in.backup == "" {
@@ -421,7 +425,9 @@ func (in *installer) run(keys chan string, sig chan os.Signal) screenFn {
 			case "now":
 				extra := ""
 				if s.id == "packages" && in.packages[1] > 0 {
-					if in.packages[0] == 0 {
+					if !in.building.IsZero() && time.Since(in.building) > 3*time.Second {
+						extra = dim + "   building the video driver for this kernel, a few minutes" + reset
+					} else if in.packages[0] == 0 {
 						extra = dim + fmt.Sprintf("   unpacking %d of %d", in.unpacked, in.packages[1]) + reset
 					} else {
 						extra = dim + fmt.Sprintf("   setting up %d of %d", in.packages[0], in.packages[1]) + reset
@@ -551,10 +557,20 @@ func (in *installer) event(l string) {
 		}
 	case "packages":
 		in.packages[1], _ = strconv.Atoi(rest)
+	case "heavy":
+		in.heavy, _ = strconv.Atoi(strings.TrimSpace(rest))
+	case "configuring":
+		if strings.Contains(rest, "-dkms-") {
+			in.building = time.Now()
+		}
 	case "unpacked":
 		in.unpacked++
 		in.tail = append(in.tail[max(0, len(in.tail)-3):], rest)
 	case "package":
+		if strings.Contains(rest, "-dkms-") && !in.building.IsZero() {
+			in.built++
+			in.building = time.Time{}
+		}
 		in.packages[0]++
 		in.tail = append(in.tail[max(0, len(in.tail)-3):], rest)
 	case "written":
@@ -587,11 +603,28 @@ func (in *installer) progress() float64 {
 			p += s.weight
 		case "now":
 			if s.id == "packages" && in.packages[1] > 0 {
-				p += s.weight * float64(in.unpacked+in.packages[0]) / float64(2*in.packages[1])
+				p += s.weight * in.packagesDone()
 			}
 		}
 	}
 	return min(1, p/total)
+}
+
+// packagesDone is how far the packages are, by time rather than by count: on a
+// clean install unpacking takes about four tenths, setting up the rest, and a
+// driver built for the kernel alone as much as the other set-ups together.
+// While one builds, the bar creeps on by the clock instead of standing still.
+func (in *installer) packagesDone() float64 {
+	n := float64(in.packages[1])
+	unpack, setup := 0.40*float64(in.unpacked)/n, float64(in.packages[0])/n
+	if in.heavy == 0 {
+		return min(1, unpack+0.60*setup)
+	}
+	build := float64(in.built) / float64(in.heavy)
+	if !in.building.IsZero() {
+		build += min(0.9, time.Since(in.building).Seconds()/240) / float64(in.heavy)
+	}
+	return min(1, unpack+0.30*setup+0.30*build)
 }
 
 // ---------------------------------------------------------------- checks before anything

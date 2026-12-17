@@ -6,7 +6,7 @@
 #
 # BRB_ERASE must repeat the disk, BRB_BACKUP is the folder backup.sh made (none: a clean home), BRB_CHECKED=1 says
 # the kit and the backup were already checked against their sums. Lines starting with @ are for the screens:
-#   @step ID TEXT   @packages N   @unpacked NAME   @package NAME   @written BYTES   @check ok|bad TEXT   @fail TEXT   @done
+#   @step ID TEXT   @packages N   @heavy N   @unpacked NAME   @configuring NAME   @package NAME   @written BYTES   @check ok|bad TEXT   @fail TEXT   @done
 set -euo pipefail
 export LC_ALL=C.UTF-8
 here=$(cd "$(dirname "$0")" && pwd)
@@ -115,10 +115,14 @@ repos=(-R "$kit/brb" -R "$kit/void")
 # the triggers first: on an empty disk xbps would run the other packages' scripts before they are there
 # ("kernel-hooks: not found")
 XBPS_ARCH=x86_64 "$xbps" -r "$mnt" -i "${repos[@]}" -y xbps-triggers >/dev/null
-echo "@packages $(XBPS_ARCH=x86_64 "$xbps" -r "$mnt" -i "${repos[@]}" -n "${want[@]}" "${own[@]}" | wc -l)"
+plan=$(XBPS_ARCH=x86_64 "$xbps" -r "$mnt" -i "${repos[@]}" -n "${want[@]}" "${own[@]}")
+echo "@packages $(printf '%s\n' "$plan" | wc -l)"
+# a driver built for the kernel (nvidia's) takes minutes of its own; the screen says so
+echo "@heavy $(printf '%s\n' "$plan" | grep -c -- '-dkms-')"
 # xbps unpacks everything first and sets it up after, so the screens count both rounds
 XBPS_ARCH=x86_64 "$xbps" -r "$mnt" -i "${repos[@]}" -y "${want[@]}" "${own[@]}" |
-    sed -u -n -e 's/^\(.*\): unpacking \.\.\.$/@unpacked \1/p' -e 's/^\(.*\): installed successfully\.$/@package \1/p'
+    sed -u -n -e 's/^\(.*\): unpacking \.\.\.$/@unpacked \1/p' -e 's/^\(.*\): configuring \.\.\.$/@configuring \1/p' \
+        -e 's/^\(.*\): installed successfully\.$/@package \1/p'
 fstab # base-files may have put its own
 in_new() { chroot "$mnt" /usr/bin/env -i PATH=/usr/bin:/usr/sbin HOME=/root LANG=C.UTF-8 TERM="${TERM:-linux}" "$@"; }
 
