@@ -20,11 +20,12 @@ Singleton {
     readonly property int bars: 36
     readonly property bool active: phase === "listening" || phase === "reading"
     property int seconds: 0
+    property string to: ""              // who the words are for, when not the window in front
     property var _handler: null
     property var _window: null
 
-    function toggle(handler): void { root.phase === "listening" ? root.stop() : root.start(handler) }
-    function start(handler): void {
+    function toggle(handler, to): void { root.phase === "listening" ? root.stop() : root.start(handler, to) }
+    function start(handler, to): void {
         if (root.active) return
         if (Audio.micMuted) {
             root._fail(Translation.tr("The microphone is off"))
@@ -32,6 +33,7 @@ Singleton {
         }
         hide.stop()
         root._handler = typeof handler === "function" ? handler : null
+        root.to = root._handler ? (to ?? "") : ""
         root._window = NiriService.activeWindow
         root.levels = Array(root.bars).fill(0)
         root.seconds = 0
@@ -87,7 +89,7 @@ Singleton {
     Timer {     // the model is big: have it in the disk cache before the first word of the day
         running: true
         interval: 30000
-        onTriggered: Quickshell.execDetached(["sh", "-c", "exec ionice -c3 nice cat ~/.local/share/brb/speech/encoder.onnx >/dev/null"])
+        onTriggered: Quickshell.execDetached(["sh", "-c", "for d in ~/.local/share/brb/speech /usr/share/brb/speech; do [ -f $d/encoder.onnx ] && exec ionice -c3 nice cat $d/encoder.onnx >/dev/null; done"])
     }
     Timer {
         interval: 1000

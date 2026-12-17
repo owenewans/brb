@@ -131,8 +131,24 @@ index 1f9f2e4..4cec03a 100644
                                      id: altSwitcherIcon
                                      anchors.fill: parent
                                      source: modelData.icon || ""
+diff --git a/modules/shared/cheatsheet/Cheatsheet.qml b/modules/shared/cheatsheet/Cheatsheet.qml
+index 9785b25..a1b6083 100644
+--- a/modules/shared/cheatsheet/Cheatsheet.qml
++++ b/modules/shared/cheatsheet/Cheatsheet.qml
+@@ -20,11 +20,6 @@ Scope {
+             "name": Translation.tr("Keybinds"),
+             "component": "CheatsheetKeybinds.qml"
+         },
+-        {
+-            "icon": "experiment",
+-            "name": Translation.tr("Elements"),
+-            "component": "CheatsheetPeriodicTable.qml"
+-        },
+     ]
+ 
+     readonly property bool cheatsheetOpen: GlobalStates.cheatsheetOpen
 diff --git a/modules/shared/cheatsheet/CheatsheetKeybinds.qml b/modules/shared/cheatsheet/CheatsheetKeybinds.qml
-index c6da06d..32a1d02 100644
+index c6da06d..b3e6e7d 100644
 --- a/modules/shared/cheatsheet/CheatsheetKeybinds.qml
 +++ b/modules/shared/cheatsheet/CheatsheetKeybinds.qml
 @@ -49,6 +49,13 @@ StyledFlickable {
@@ -149,6 +165,15 @@ index c6da06d..32a1d02 100644
              "System": "settings_power",
              "ii Shell": "dashboard",
              "Window Switcher": "swap_horiz",
+@@ -71,7 +78,7 @@ StyledFlickable {
+     
+     property var keyBlacklist: ["Super_L"]
+     property var keySubstitutions: ({
+-        "Super": "󰖳", "mouse_up": "Scroll ↓", "mouse_down": "Scroll ↑",
++        "Super": "Super", "mouse_up": "Scroll ↓", "mouse_down": "Scroll ↑",
+         "mouse:272": "LMB", "mouse:273": "RMB", "mouse:275": "MouseBack",
+         "Slash": "/", "Hash": "#", "Return": "Enter",
+     })
 diff --git a/modules/shared/clipboard/ClipboardItem.qml b/modules/shared/clipboard/ClipboardItem.qml
 index 41ea95c..deb2b00 100644
 --- a/modules/shared/clipboard/ClipboardItem.qml
@@ -180,6 +205,20 @@ index 41ea95c..deb2b00 100644
                                  source: Quickshell.iconPath(actionButton.iconName)
                                  implicitSize: 18
                              }
+diff --git a/modules/shared/lock/LockSurface.qml b/modules/shared/lock/LockSurface.qml
+index 37ce7e0..44bee53 100644
+--- a/modules/shared/lock/LockSurface.qml
++++ b/modules/shared/lock/LockSurface.qml
+@@ -38,7 +38,8 @@ MouseArea {
+     readonly property bool editorial: Appearance.editorialEverywhere
+ 
+     // Widget visibility
+-    readonly property bool showWeather: Config.family?.lock?.widgets?.weather ?? true
++    // weather that is turned off (or not fetched yet) shows nothing, not "--°C"
++    readonly property bool showWeather: (Config.options?.weather?.enable ?? false) && (Config.family?.lock?.widgets?.weather ?? true)
+     readonly property bool showMedia: Config.family?.lock?.widgets?.media ?? true
+     readonly property bool showLyrics: Config.family?.lock?.widgets?.lyrics ?? false
+     readonly property bool showPowerButtons: Config.family?.lock?.widgets?.powerButtons ?? true
 diff --git a/modules/shared/overview/OverviewAllAppsGrid.qml b/modules/shared/overview/OverviewAllAppsGrid.qml
 index 5abe93f..62b7f01 100644
 --- a/modules/shared/overview/OverviewAllAppsGrid.qml
@@ -215,11 +254,79 @@ index de60ea6..7a25d91 100644
                                      Layout.preferredWidth: visible ? 16 : 0
                                      Layout.preferredHeight: visible ? 16 : 0
                                      source: visible
+diff --git a/modules/shared/overview/SearchBar.qml b/modules/shared/overview/SearchBar.qml
+index 9505a0e..04dd034 100644
+--- a/modules/shared/overview/SearchBar.qml
++++ b/modules/shared/overview/SearchBar.qml
+@@ -10,6 +10,7 @@ import QtQuick.Controls
+ import QtQuick.Layouts
+ import Quickshell
+ import Quickshell.Io
++import qs.modules.brb
+ 
+ RowLayout {
+     id: root
+@@ -91,6 +92,15 @@ RowLayout {
+         onTextChanged: root.searchingText = text
+ 
+         Keys.onPressed: (event) => {
++            // brb: Ctrl+Enter asks afk, whatever the list shows
++            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)
++                    && text.trim().length > 0 && !actionModeView?.visible) {
++                const question = text.trim()
++                GlobalStates.closeOverview()
++                Afk.ask(question)
++                event.accepted = true
++                return
++            }
+             if (event.key === Qt.Key_Space && event.modifiers === Qt.NoModifier
+                     && !event.isAutoRepeat && root.activateExactComponent?.()) {
+                 event.accepted = true
+@@ -132,11 +142,11 @@ RowLayout {
+         Layout.bottomMargin: 4
+         onClicked: {
+             GlobalStates.overviewOpen = false;
+-            ShellExec.ipc("region", "googleLens");
++            Quickshell.execDetached(["afk-grab", "shot"]);
+         }
+         text: "image_search"
+         StyledToolTip {
+-            text: Translation.tr("Google Lens")
++            text: Translation.tr("Ask afk about a piece of the screen")
+         }
+     }
+ 
 diff --git a/modules/shared/overview/SearchItem.qml b/modules/shared/overview/SearchItem.qml
-index d4dfb4a..a8f3155 100644
+index d4dfb4a..da9c180 100644
 --- a/modules/shared/overview/SearchItem.qml
 +++ b/modules/shared/overview/SearchItem.qml
-@@ -298,6 +298,8 @@ RippleButton {
+@@ -9,6 +9,7 @@ import QtQuick
+ import QtQuick.Layouts
+ import Quickshell
+ import Quickshell.Widgets
++import qs.modules.brb
+ 
+ RippleButton {
+     id: root
+@@ -23,6 +24,7 @@ RippleButton {
+     property string itemClickActionName: entry?.clickActionName ?? "Open"
+     property string bigText: entry?.bigText ?? ""
+     property string materialSymbol: entry?.materialSymbol ?? ""
++    readonly property bool afk: entry?.afk ?? false
+     property string cliphistRawString: entry?.cliphistRawString ?? ""
+     property bool blurImage: entry?.blurImage ?? false
+     property string blurImageText: entry?.blurImageText ?? "Image hidden"
+@@ -289,7 +291,8 @@ RippleButton {
+         Loader {
+             id: iconLoader
+             active: true
+-            sourceComponent: root.materialSymbol !== "" ? materialSymbolComponent :
++            sourceComponent: root.afk ? afkComponent :
++                root.materialSymbol !== "" ? materialSymbolComponent :
+                 root.bigText ? bigTextComponent :
+                 root.itemIcon !== "" ? iconImageComponent : 
+                 null
+@@ -298,12 +301,28 @@ RippleButton {
          Component {
              id: iconImageComponent
              IconImage {
@@ -228,7 +335,27 @@ index d4dfb4a..a8f3155 100644
                  source: Quickshell.iconPath(root.itemIcon, "image-missing")
                  width: 35
                  height: 35
-@@ -483,6 +485,8 @@ RippleButton {
+             }
+         }
+ 
++        Component {
++            id: afkComponent
++            Item {
++                implicitWidth: 35
++                implicitHeight: 30
++                AfkLogo {
++                    anchors.centerIn: parent
++                    cell: 3
++                    alive: root.isHighlighted
++                    color: root.isHighlighted ? root.selectedTextColor : Appearance.colors.colPrimary
++                }
++            }
++        }
++
+         Component {
+             id: materialSymbolComponent
+             MaterialSymbol {
+@@ -483,6 +502,8 @@ RippleButton {
                              anchors.centerIn: parent
                              active: actionButton.materialIconName.length == 0 && actionButton.iconName && actionButton.iconName !== ""
                              sourceComponent: IconImage {
@@ -237,6 +364,50 @@ index d4dfb4a..a8f3155 100644
                                  source: Quickshell.iconPath(actionButton.iconName)
                                  implicitSize: 20
                              }
+diff --git a/modules/shared/overview/SearchWidget.qml b/modules/shared/overview/SearchWidget.qml
+index acc7283..3fe54f5 100644
+--- a/modules/shared/overview/SearchWidget.qml
++++ b/modules/shared/overview/SearchWidget.qml
+@@ -7,6 +7,7 @@ import qs.modules.common.functions
+ import qs.modules.common.pill
+ import Qt5Compat.GraphicalEffects
+ import QtQuick
++import qs.modules.brb
+ import QtQuick.Controls
+ import QtQuick.Layouts
+ import Quickshell
+@@ -299,6 +300,20 @@ Item { // Wrapper
+             return null;
+         }).filter(Boolean);
+ 
++        // brb: afk is a search result like any other. A question, or words nothing else matches, puts it first,
++        // so Enter asks; otherwise it waits under the apps. Ctrl+Enter asks whatever is selected.
++        const afkQuery = text.trim()
++        const afkResultObject = {
++            key: "__ask_afk__",
++            name: afkQuery,
++            afk: true,
++            clickActionName: Translation.tr("Ask"),
++            type: Translation.tr("Ask afk"),
++            execute: () => Afk.ask(afkQuery)
++        };
++        const afkFirst = afkQuery.length > 0 && !root.mathResult && (/\?$/.test(afkQuery)
++            || afkQuery.split(/\s+/).length >= 3 || appResultObjects.length === 0 && launcherActionObjects.length === 0)
++
+         let result = [];
+         const startsWithNumber = /^\d/.test(text);
+         const startsWithMathPrefix = root.prefixMath.length > 0 && text.startsWith(root.prefixMath);
+@@ -313,8 +328,10 @@ Item { // Wrapper
+             result.push(webSearchResultObject);
+         }
+ 
++        if (afkFirst && !startsWithShellCommandPrefix && !startsWithWebSearchPrefix) result.push(afkResultObject);
+         result = result.concat(appResultObjects);
+         result = result.concat(launcherActionObjects);
++        if (!afkFirst && afkQuery.length > 0 && !startsWithShellCommandPrefix) result.push(afkResultObject);
+ 
+         if (root.searchPrefixes.showDefaultActionsWithoutPrefix ?? true) {
+             if (!startsWithShellCommandPrefix) result.push(commandResultObject);
 diff --git a/modules/shared/regionSelector/TargetRegion.qml b/modules/shared/regionSelector/TargetRegion.qml
 index af3d64e..994539e 100644
 --- a/modules/shared/regionSelector/TargetRegion.qml
@@ -499,7 +670,7 @@ index e52b1be..07074e4 100644
          }
      }
 diff --git a/services/deferred/NiriKeybinds.qml b/services/deferred/NiriKeybinds.qml
-index c4272c9..9549433 100644
+index c4272c9..5cbf7d5 100644
 --- a/services/deferred/NiriKeybinds.qml
 +++ b/services/deferred/NiriKeybinds.qml
 @@ -5,6 +5,7 @@ import QtQuick
@@ -545,9 +716,9 @@ index c4272c9..9549433 100644
 +                if (seen[id(bind)])
 +                    continue
 +                seen[id(bind)] = true
-+                // "… 1 to 9" is one row
++                // "… 1 to 9" is one row, and so is every other bind under one comment (Super+Enter and Super+T)
 +                const many = /\b1 to 9$/.test(comment)
-+                if (many && key !== "1")
++                if (many ? key !== "1" : section.children[0].keybinds.some(kb => kb.comment === comment))
 +                    continue
 +                section.children[0].keybinds.push(many ? Object.assign(bind, { key: "1 … 9" }) : bind)
 +            }

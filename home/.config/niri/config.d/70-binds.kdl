@@ -15,6 +15,9 @@ binds {
     // Dictate into the focused window
     Mod+O repeat=false { spawn "inir" "dictation" "toggle"; }
 
+    // Ask afk out loud
+    Mod+Ctrl+O repeat=false { spawn "inir" "afk" "listen"; }
+
     // ═══════════════════════════════════════════════════════════════════════
     // Apps
     // ═══════════════════════════════════════════════════════════════════════

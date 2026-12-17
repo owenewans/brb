@@ -142,7 +142,7 @@ Scope {
                         font.pixelSize: Appearance.font.pixelSize.normal
                         font.features: ({ "tnum": 1 })
                         color: Appearance.colors.colOnLayer0
-                        text: plate.listening ? Math.floor(Dictation.seconds / 60) + ":" + String(Dictation.seconds % 60).padStart(2, "0")
+                        text: plate.listening ? (Dictation.to ? Dictation.to + "  " : "") + Math.floor(Dictation.seconds / 60) + ":" + String(Dictation.seconds % 60).padStart(2, "0")
                             : Dictation.phase === "reading" ? Translation.tr("Writing it down")
                             : Dictation.phase === "done" && !Dictation.message ? Translation.tr("Done") : Dictation.message
                     }

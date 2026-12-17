@@ -164,6 +164,13 @@ Singleton {
         root._submit(message)
         return true
     }
+    // A question from anywhere (the launcher, the voice): a new session, on screen, already asked.
+    function ask(text: string): void {
+        if (!text.trim()) return root.reveal()
+        root.newSession()
+        root.reveal()
+        root.send(text)
+    }
     function stop(): void {
         root.queued = null
         if (root.running && root.sid) root.call("session.interrupt", { id: root.sid })
@@ -671,11 +678,9 @@ Singleton {
             grabFile.path = ""
             grabFile.path = path
         }
-        function ask(text: string): void {
-            root.newSession()
-            root.reveal()
-            root.send(text)
-        }
+        function ask(text: string): void { root.ask(text) }
+        // Say it instead of typing it: the first call listens, the second sends.
+        function listen(): void { Dictation.toggle(text => root.ask(text), Translation.tr("To afk")) }
         function status(): string {
             return JSON.stringify({ phase: root.phase, online: root.online, session: root.sid, running: root.running, items: root.items.length, activity: root.activity, notice: root.notice })
         }
