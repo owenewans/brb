@@ -29,6 +29,8 @@ LazyLoader {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "quickshell:brb-afk-spotlight"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        // Esc for the whole window: a focused button that hides takes the focus with it
+        Shortcut { sequence: "Escape"; onActivated: win.close() }
 
         property bool startedTurn: false
         property bool copied: false
@@ -139,10 +141,7 @@ LazyLoader {
             }
 
             Keys.onPressed: event => {
-                if (event.key === Qt.Key_Escape) {
-                    win.close()
-                    event.accepted = true
-                } else if ((event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+                if ((event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
                     win.promoteToSidebar()
                     event.accepted = true
                 } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_O) {
@@ -189,7 +188,6 @@ LazyLoader {
                         clip: true
                         selectByMouse: true
                         onAccepted: win.submit(input.text)
-                        Keys.onEscapePressed: win.close()
                         Keys.onPressed: event => {
                             if ((event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
                                 win.promoteToSidebar()

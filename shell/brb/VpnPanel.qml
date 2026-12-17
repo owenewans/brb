@@ -16,28 +16,12 @@ import Quickshell.Wayland
 LazyLoader {
     id: root
     property Item anchorItem
-    property bool open: GlobalStates.vpnPanelOpen
+    // one switch for the button, the keys and inir: writing to open here would cut it loose
+    readonly property bool open: GlobalStates.vpnPanelOpen
     active: open
 
-    Connections {
-        target: GlobalStates
-        function onVpnPanelOpenChanged(): void {
-            if (GlobalStates.vpnPanelOpen) {
-                Vpn.lastError = ""
-                Vpn.brbMessage = ""
-            }
-            root.open = GlobalStates.vpnPanelOpen
-        }
-    }
-    onOpenChanged: {
-        if (GlobalStates.vpnPanelOpen !== root.open) GlobalStates.vpnPanelOpen = root.open
-    }
-
-    function toggle(): void {
-        // what the last time said is old news now
-        if (!root.open) { Vpn.lastError = ""; Vpn.brbMessage = "" }
-        GlobalStates.vpnPanelOpen = !GlobalStates.vpnPanelOpen
-    }
+    function toggle(): void { GlobalStates.vpnPanelOpen = !GlobalStates.vpnPanelOpen }
+    function close(): void { GlobalStates.vpnPanelOpen = false }
 
     readonly property var brb: Vpn.brb
     readonly property var nodes: root.brb?.nodes ?? []
@@ -103,6 +87,8 @@ LazyLoader {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "quickshell:brb-vpn"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        // what the last time said is old news now
+        Component.onCompleted: { Vpn.lastError = ""; Vpn.brbMessage = "" }
 
         // under the button on a top bar, over it on a bottom one
         readonly property bool above: Config.options?.material?.bar?.bottom ?? false
@@ -117,8 +103,12 @@ LazyLoader {
 
         MouseArea {
             anchors.fill: parent
-            onClicked: root.open = false
+            onClicked: root.close()
         }
+
+        // the window holds the keyboard, so Esc must not depend on which item has focus:
+        // a button that was clicked and then went away takes the focus with it
+        Shortcut { sequence: "Escape"; onActivated: root.close() }
 
         StyledRectangularShadow { target: card }
 
@@ -135,7 +125,6 @@ LazyLoader {
             focus: true
             property int navIndex: -1
             readonly property var flatIds: ["auto"].concat(root.nodes.filter(n => !n.error).map(n => n.id))
-            Keys.onEscapePressed: root.open = false
             Keys.onPressed: event => {
                 if (field.activeFocus) return
                 if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
@@ -341,7 +330,7 @@ LazyLoader {
                                         iconSize: 18
                                         implicitWidth: 30
                                         implicitHeight: 30
-                                        onClicked: Vpn.brbRun(["remove", group.modelData.sub.id])
+                                        onClicked: { card.forceActiveFocus(); Vpn.brbRun(["remove", group.modelData.sub.id]) }
                                         StyledToolTip { text: Translation.tr("Remove the subscription and its servers") }
                                     }
                                 }
@@ -407,7 +396,7 @@ LazyLoader {
                                                 iconSize: 18
                                                 implicitWidth: 28
                                                 implicitHeight: 28
-                                                onClicked: Vpn.brbRun(["remove", row.modelData.id])
+                                                onClicked: { card.forceActiveFocus(); Vpn.brbRun(["remove", row.modelData.id]) }
                                                 StyledToolTip { text: Translation.tr("Remove this server") }
                                             }
                                         }
@@ -445,6 +434,7 @@ LazyLoader {
                         mainText: Translation.tr("Paste from clipboard")
                         enabled: !Vpn.adding
                         onClicked: {
+                            card.forceActiveFocus()
                             const clip = (Quickshell.clipboardText ?? "").trim()
                             if (clip.length > 0) Vpn.brbAdd(clip)
                             else Vpn.lastError = Translation.tr("Clipboard is empty")
@@ -475,7 +465,6 @@ LazyLoader {
                             color: Appearance.colors.colOnLayer2
                             font.pixelSize: Appearance.font.pixelSize.small
                             onAccepted: add.clicked()
-                            Keys.onEscapePressed: root.open = false
                             StyledText {
                                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                                 visible: field.text.length === 0

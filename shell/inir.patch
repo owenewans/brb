@@ -769,6 +769,23 @@ index 2b8c5bd..80c4f68 100644
                          anchors.verticalCenter: parent.verticalCenter
                          implicitSize: 18
                          source: proxy.appId.length > 0 ? AppSearch.getIconSource(proxy.appId) : ""
+diff --git a/scripts/lib/ipc.json b/scripts/lib/ipc.json
+index 061a7a2..5f1ab77 100644
+--- a/scripts/lib/ipc.json
++++ b/scripts/lib/ipc.json
+@@ -4226,6 +4226,12 @@
+      "description": "Read profiles and Tailscale again",
+      "values": []
+     },
++    {
++     "name": "panel",
++     "args": [],
++     "description": "Open or close the VPN server card",
++     "values": []
++    },
+     {
+      "name": "importFile",
+      "args": [
 diff --git a/services/GlobalActions.qml b/services/GlobalActions.qml
 index 3c9797a..8a0c6b8 100644
 --- a/services/GlobalActions.qml

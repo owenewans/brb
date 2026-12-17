@@ -16,8 +16,10 @@ ColumnLayout {
     property string text: ""
     property bool done: true
     property bool thinking: false
-    // the blocks read done and thinking from here
-    property QtObject entry: QtObject {
+    // the blocks read done and thinking from here: the answer's own entry when
+    // there is one, else these
+    property var entry: null
+    readonly property QtObject own: QtObject {
         property bool done: root.done
         property bool thinking: root.thinking
     }
@@ -41,7 +43,7 @@ ColumnLayout {
                     enableMouseSelection: true
                     segmentContent: (block.part.content ?? "").replace(/\n+$/, "")
                     segmentLang: block.part.lang || "txt"
-                    messageData: root.entry
+                    messageData: root.entry ?? root.own
                 }
             }
             Component {
@@ -49,7 +51,7 @@ ColumnLayout {
                 MessageTextBlock {
                     enableMouseSelection: true
                     segmentContent: block.part.content ?? ""
-                    messageData: root.entry
+                    messageData: root.entry ?? root.own
                     done: root.done
                     forceDisableChunkSplitting: true
                 }

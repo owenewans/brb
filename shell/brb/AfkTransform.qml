@@ -32,6 +32,8 @@ LazyLoader {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "quickshell:brb-afk-transform"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        // Esc for the whole window: a focused button that hides takes the focus with it
+        Shortcut { sequence: "Escape"; onActivated: win.close() }
 
         property string selectedText: ""
         property var originWindow: null
@@ -169,10 +171,7 @@ LazyLoader {
             Behavior on height { enabled: Appearance.animationsEnabled; NumberAnimation { duration: Appearance.animation.elementResize.duration; easing.type: Appearance.animation.elementResize.type; easing.bezierCurve: Appearance.animation.elementResize.bezierCurve } }
 
             Keys.onPressed: event => {
-                if (event.key === Qt.Key_Escape) {
-                    win.close()
-                    event.accepted = true
-                } else if (win.output.length > 0 && !win.working && win.replaceCapable && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !customInput.activeFocus) {
+                if (win.output.length > 0 && !win.working && win.replaceCapable && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !customInput.activeFocus) {
                     win.replaceSelection()
                     event.accepted = true
                 }
@@ -307,7 +306,6 @@ LazyLoader {
                             clip: true
                             selectByMouse: true
                             onAccepted: win.runCustom(customInput.text)
-                            Keys.onEscapePressed: win.close()
                             Keys.onPressed: event => {
                                 if (customInput.text.length === 0) {
                                     if (event.key === Qt.Key_1) { win.runPreset(win.presets[0]); event.accepted = true }

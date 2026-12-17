@@ -145,7 +145,7 @@ class Monitor:
 
 KEYS = {
     "ctrl": "ctrl", "alt": "alt", "shift": "shift", "super": "meta_l", "meta": "meta_l", "ret": "ret", "enter": "ret",
-    "esc": "esc", "tab": "tab", "space": "spc", "backspace": "backspace", "bs": "backspace", "del": "delete",
+    "esc": "esc", "escape": "esc", "tab": "tab", "space": "spc", "backspace": "backspace", "bs": "backspace", "del": "delete",
     "up": "up", "down": "down", "left": "left", "right": "right", "home": "home", "end": "end", "pgup": "pgup",
     "pgdn": "pgdn", "print": "print", "/": "slash", "`": "grave_accent", "-": "minus", "=": "equal", ",": "comma",
     ".": "dot", ";": "semicolon", "'": "apostrophe", "[": "bracket_left", "]": "bracket_right", "\\": "backslash",

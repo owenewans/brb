@@ -76,7 +76,7 @@ index df22627..57e475a 100644
  	var sawText, sawThinking bool
  	for ev := range drv.Stream(ctx, model, auth, req) {
 diff --git a/internal/daemon/daemon.go b/internal/daemon/daemon.go
-index 7a1ebfa..8958bde 100644
+index 7a1ebfa..2482bb3 100644
 --- a/internal/daemon/daemon.go
 +++ b/internal/daemon/daemon.go
 @@ -39,6 +39,7 @@ type Meta struct {
@@ -114,6 +114,29 @@ index 7a1ebfa..8958bde 100644
  		out = append(out, l.info(e.Name()))
  	}
  	sort.Slice(out, func(i, j int) bool { return out[i].Updated > out[j].Updated })
+@@ -213,8 +218,11 @@ func (d *Daemon) list() []proto.SessionInfo {
+ func (d *Daemon) watch(id string, l *live) {
+ 	ch, unsub := l.s.Subscribe()
+ 	defer unsub()
++	l.mu.Lock()
++	plain := l.meta.Plain // nobody lists it, so nobody hears about it either
++	l.mu.Unlock()
+ 	for ev := range ch {
+-		if ev.Type == "user" {
++		if ev.Type == "user" && !plain {
+ 			d.broadcast(l.info(id))
+ 		}
+ 		if ev.Type != "idle" {
+@@ -227,6 +235,9 @@ func (d *Daemon) watch(id string, l *live) {
+ 		m := l.meta
+ 		l.mu.Unlock()
+ 		d.writeMeta(id, m)
++		if plain {
++			continue
++		}
+ 		d.broadcast(l.info(id))
+ 		if needName {
+ 			go d.autoName(id, l)
 diff --git a/internal/daemon/namer.go b/internal/daemon/namer.go
 index bb21cdf..f69a90a 100644
 --- a/internal/daemon/namer.go
