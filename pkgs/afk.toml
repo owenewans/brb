@@ -1,6 +1,6 @@
 name = "afk"
 version = "0.1.2.20261216"
-rev = 5
+rev = 6
 desc = "your agent: afk, afkd and the afk-gui window"
 home = "https://github.com/owenewans/afk"
 # repo is empty on purpose: main is ahead of the last tag, and brb up would install the tag.

@@ -1,8 +1,17 @@
 diff --git a/internal/gui/web/app.css b/internal/gui/web/app.css
-index 9d21581..8bf52e4 100644
+index 9d21581..a5b7253 100644
 --- a/internal/gui/web/app.css
 +++ b/internal/gui/web/app.css
-@@ -942,8 +942,9 @@ body { margin: 0; overflow: hidden; }
+@@ -876,6 +876,8 @@
+ @font-face { font-family: "Inter Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("inter-latin-wght-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+ @font-face { font-family: "Inter Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("inter-cyrillic-wght-normal.woff2") format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+ html, body, #root { height: 100%; }
++:root, .light, .dark { --font-sans: system-ui, "Google Sans Flex", sans-serif; --font-mono: "JetBrainsMono Nerd Font", ui-monospace, monospace; }
++body { -webkit-font-smoothing: subpixel-antialiased; text-rendering: geometricPrecision; }
+ body { margin: 0; overflow: hidden; }
+ [hidden] { display: none !important; }
+ :root { --afk-warn: #fcd34d; --afk-danger: #f87171; --afk-top: env(safe-area-inset-top); --afk-bottom: env(safe-area-inset-bottom); }
+@@ -942,8 +944,9 @@ body { margin: 0; overflow: hidden; }
  button:hover > .chev, button:focus-visible > .chev { opacity: 1; }
  .open > button > .chev { opacity: 1; rotate: 90deg; }
  @media (hover: none) { .chev { opacity: 1; } .bb-sidebar-hover-actions { opacity: 1 !important; pointer-events: auto !important; } }
