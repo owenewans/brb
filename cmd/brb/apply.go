@@ -253,6 +253,7 @@ func mergeINI(have, want []byte) []byte {
 			continue
 		}
 		name, _, _ := strings.Cut(l, "=")
+		name = strings.TrimSpace(name)
 		start := 0
 		if section != "" {
 			if start = slices.IndexFunc(lines, func(s string) bool { return strings.TrimSpace(s) == section }) + 1; start == 0 {

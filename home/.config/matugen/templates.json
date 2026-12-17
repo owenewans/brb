@@ -69,6 +69,16 @@
       "name": "brb_starship",
       "input": "brb/starship.toml",
       "output": "~/.config/starship/brb.toml"
+    },
+    {
+      "name": "brb_eza",
+      "input": "brb/eza.yml",
+      "output": "~/.config/eza/theme.yml"
+    },
+    {
+      "name": "brb_btop",
+      "input": "brb/btop.theme",
+      "output": "~/.config/btop/themes/brb.theme"
     }
   ]
 }

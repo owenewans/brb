@@ -221,5 +221,10 @@
     "uiVolume": 0.32,
     "session": true,
     "notifications": true
+  },
+  "background": {
+    "effects": {
+      "enableBlur": false
+    }
   }
 }
