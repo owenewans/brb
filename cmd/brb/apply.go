@@ -208,9 +208,12 @@ func after(root string, p map[string]string, changed []string) error {
 		exec.Command("inir", "restart").Run()
 	}
 	// the colour templates are filled in only when the wallpaper changes; setting the same one again fills in the new ones
-	if touched(".config/matugen/") && running {
-		if wall := currentWallpaper(); wall != "" {
+	if wall := currentWallpaper(); wall != "" && touched(".config/matugen/") {
+		if running {
 			exec.Command("inir", "wallpaperSelector", "set", wall).Run()
+		} else if err := renderColours(wall); err != nil {
+			// no shell yet (the installer): without this the prompt, Firefox and the rest wait for the first new wallpaper
+			fmt.Fprintln(os.Stderr, "brb: colours:", err)
 		}
 	}
 	// the gtk theme lives in dconf, which cannot be written without a session bus
@@ -327,6 +330,44 @@ func write(path string, b []byte, mode fs.FileMode) error {
 		return err
 	}
 	return os.Rename(f.Name(), path)
+}
+
+// renderColours fills in the colour templates from the wallpaper the way the shell's installer does, for when no
+// shell runs to do it: the same tool, the same inputs, so the colours match the ones the shell shows.
+func renderColours(wall string) error {
+	home, _ := os.UserHomeDir()
+	gen := filepath.Join(home, ".local/state/quickshell/user/generated")
+	accel := filepath.Join(home, ".local/share/inir/accel/current/inir-accel")
+	if _, err := os.Stat(accel); err != nil {
+		return err
+	}
+	mode := "dark"
+	if b, err := os.ReadFile(filepath.Join(home, ".config/inir/config.json")); err == nil {
+		var c struct {
+			Appearance struct {
+				Palette struct{ Mode string } `json:"palette"`
+			} `json:"appearance"`
+		}
+		if json.Unmarshal(b, &c) == nil && c.Appearance.Palette.Mode == "light" {
+			mode = "light"
+		}
+	}
+	scss, err := os.Create(filepath.Join(gen, "material_colors.scss"))
+	if err != nil {
+		return err
+	}
+	defer scss.Close()
+	c := exec.Command(accel, "material-colors", "--path", wall, "--mode", mode,
+		"--termscheme", filepath.Join(home, ".config/quickshell/inir/defaults/colors/terminal/scheme-base.json"), "--blend_bg_fg",
+		"--json-output", filepath.Join(gen, "colors.json"), "--palette-output", filepath.Join(gen, "palette.json"),
+		"--terminal-output", filepath.Join(gen, "terminal.json"), "--meta-output", filepath.Join(gen, "theme-meta.json"),
+		"--render-templates", filepath.Join(home, ".config/matugen"))
+	var errs bytes.Buffer
+	c.Stdout, c.Stderr = scss, &errs
+	if err := c.Run(); err != nil {
+		return fmt.Errorf("%v: %s", err, bytes.TrimSpace(errs.Bytes()))
+	}
+	return nil
 }
 
 // currentWallpaper is the picture the shell shows now, from its settings
