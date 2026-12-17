@@ -23,11 +23,12 @@ type Node struct {
 // Server is a node read for use: a hysteria2 server runs the original hysteria client, anything else is a sing-box
 // outbound.
 type Server struct {
-	Kind     string         // hysteria2, vless, vmess, trojan, shadowsocks, tuic
+	Kind     string         // hysteria2, juicity, vless, vmess, trojan, shadowsocks, tuic
 	Name     string         // from the link, when it has one
 	Host     string         // to keep it outside the tunnel
 	Outbound map[string]any // for sing-box, without its tag
 	Hy       *Hysteria
+	Ju       *Juicity
 }
 
 // Hysteria is what the hysteria client needs from a hysteria2:// link.
@@ -79,6 +80,8 @@ func parse(uri string) (*Server, error) {
 		return parseShadowsocks(uri)
 	case "tuic":
 		return parseTuic(uri)
+	case "juicity":
+		return parseJuicity(uri)
 	case "hysteria":
 		return nil, errors.New("hysteria v1 is not supported, only hysteria2")
 	}
@@ -169,6 +172,62 @@ func (h *Hysteria) config(port int) map[string]any {
 	c["tls"] = t
 	if h.Obfs == "salamander" {
 		c["obfs"] = map[string]any{"type": "salamander", "salamander": map[string]any{"password": h.ObfsPassword}}
+	}
+	return c
+}
+
+
+// Juicity is what juicity-client needs from a juicity:// link.
+type Juicity struct {
+	Server                string
+	UUID                  string
+	Password              string
+	SNI                   string
+	AllowInsecure         bool
+	CongestionControl     string
+	PinnedCertChainSha256 string
+}
+
+// juicity://uuid:password@host:port?congestion_control=bbr&sni=&allow_insecure=1&pinned_certchain_sha256=#name
+func parseJuicity(uri string) (*Server, error) {
+	u, err := url.Parse(uri)
+	if err != nil {
+		return nil, err
+	}
+	host, port, err := hostPort(u, 443)
+	if err != nil {
+		return nil, err
+	}
+	q := u.Query()
+	password, _ := u.User.Password()
+	ju := &Juicity{
+		Server:                net.JoinHostPort(host, strconv.Itoa(port)),
+		UUID:                  u.User.Username(),
+		Password:              password,
+		SNI:                   first(q.Get("sni"), host),
+		AllowInsecure:         truthy(q.Get("allow_insecure")) || truthy(q.Get("insecure")),
+		CongestionControl:     first(q.Get("congestion_control"), "bbr"),
+		PinnedCertChainSha256: q.Get("pinned_certchain_sha256"),
+	}
+	return &Server{Kind: "juicity", Name: fragment(u.Fragment), Host: host, Ju: ju}, nil
+}
+
+// config is juicity-client's config: a socks5 proxy on a local port that sing-box sends this server's traffic to
+func (j *Juicity) config(port int) map[string]any {
+	c := map[string]any{
+		"listen":             fmt.Sprintf("127.0.0.1:%d", port),
+		"server":             j.Server,
+		"uuid":               j.UUID,
+		"password":           j.Password,
+		"allow_insecure":     j.AllowInsecure,
+		"congestion_control": first(j.CongestionControl, "bbr"),
+		"log_level":          "warn",
+	}
+	if j.SNI != "" {
+		c["sni"] = j.SNI
+	}
+	if j.PinnedCertChainSha256 != "" {
+		c["pinned_certchain_sha256"] = j.PinnedCertChainSha256
 	}
 	return c
 }

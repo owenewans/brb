@@ -809,7 +809,7 @@ Singleton {
             let got
             try { got = JSON.parse(grabFile.text()) } catch (e) { return }
             root.newSession(got.dir)
-            root.context = { kind: got.kind, app: got.app, title: got.title, text: got.text }
+            root.context = got.text ? { kind: got.kind, app: got.app, title: got.title, text: got.text } : null
             root.files = got.file ? [got.file] : []
             root.reveal()
         }

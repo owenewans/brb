@@ -7,12 +7,8 @@
   --tab-border-radius: 16px !important;
   --toolbarbutton-border-radius: 16px !important;
   --urlbar-min-height: 34px !important;
-  --arrowpanel-background: var(--m-high) !important;
-  --arrowpanel-color: var(--m-fg) !important;
   --arrowpanel-border-color: transparent !important;
   --arrowpanel-border-radius: 18px !important;
-  --panel-background: var(--m-high) !important;
-  --panel-color: var(--m-fg) !important;
   --panel-border-color: transparent !important;
   --panel-border-radius: 18px !important;
   --panel-separator-color: var(--m-line) !important;
@@ -20,6 +16,15 @@
   --color-accent-primary: var(--m-pri) !important;
   --toolbarbutton-icon-fill-attention: var(--m-pri) !important;
   --link-color: var(--m-pri) !important;
+  --chrome-content-separator-color: transparent !important;
+}
+
+/* Only force the desktop chrome colours when no WebExtension theme (e.g. Adaptive Tab Bar Color) is active. */
+:root:not([lwtheme]) {
+  --arrowpanel-background: var(--m-high) !important;
+  --arrowpanel-color: var(--m-fg) !important;
+  --panel-background: var(--m-high) !important;
+  --panel-color: var(--m-fg) !important;
   --sidebar-background-color: var(--m-bg) !important;
   --sidebar-text-color: var(--m-fg) !important;
   --toolbox-bgcolor: var(--m-bg) !important;
@@ -30,7 +35,6 @@
   --toolbar-background-color: var(--m-bg) !important;
   --toolbar-color: var(--m-fg) !important;
   --lwt-accent-color: var(--m-bg) !important;
-  --chrome-content-separator-color: transparent !important;
   --tab-selected-bgcolor: var(--m-sel) !important;
   --tab-selected-textcolor: var(--m-onsel) !important;
   --toolbar-field-background-color: var(--m-box) !important;
@@ -41,7 +45,11 @@
 }
 
 #navigator-toolbox, #nav-bar, #PersonalToolbar, #TabsToolbar, #sidebar-main, #sidebar-box, #browser, #tabbrowser-tabbox {
-  background: var(--m-bg) !important; color: var(--m-fg) !important; border: none !important; box-shadow: none !important;
+  border: none !important; box-shadow: none !important;
+}
+
+:root:not([lwtheme]) :is(#navigator-toolbox, #nav-bar, #PersonalToolbar, #TabsToolbar, #sidebar-main, #sidebar-box, #browser, #tabbrowser-tabbox) {
+  background: var(--m-bg) !important; color: var(--m-fg) !important;
 }
 
 /* The window manager closes windows. */
@@ -50,16 +58,17 @@
 /* Tabs are pills; the one in front is filled. */
 #TabsToolbar { padding: 4px 6px 0 !important; }
 .tab-background { border-radius: 16px !important; box-shadow: none !important; outline: none !important; margin-block: 2px !important; }
-.tab-background[selected], .tab-background:is([selected], [multiselected]) { background: var(--m-sel) !important; }
-.tabbrowser-tab:hover .tab-background:not([selected]) { background: var(--m-box) !important; }
-.tabbrowser-tab:not([selected]) .tab-label { color: var(--m-dim) !important; }
+:root:not([lwtheme]) .tab-background[selected], :root:not([lwtheme]) .tab-background:is([selected], [multiselected]) { background: var(--m-sel) !important; }
+:root:not([lwtheme]) .tabbrowser-tab:hover .tab-background:not([selected]) { background: var(--m-box) !important; }
+:root:not([lwtheme]) .tabbrowser-tab:not([selected]) .tab-label { color: var(--m-dim) !important; }
 .tabbrowser-tab:not([selected], :hover) .tab-close-button { display: none !important; }
 .tab-close-button { border-radius: 50% !important; }
 #tabbrowser-tabs { border-inline-start: none !important; }
 
 /* The address field is a search bar of the shell: filled, round, no outline. */
-#urlbar-background, .urlbar-background { background: var(--m-box) !important; border: none !important; outline: none !important; border-radius: 17px !important; box-shadow: none !important; }
-#urlbar[focused] .urlbar-background, #urlbar[open] .urlbar-background { background: var(--m-high) !important; }
+#urlbar-background, .urlbar-background { border: none !important; outline: none !important; border-radius: 17px !important; box-shadow: none !important; }
+:root:not([lwtheme]) :is(#urlbar-background, .urlbar-background) { background: var(--m-box) !important; }
+:root:not([lwtheme]) :is(#urlbar[focused] .urlbar-background, #urlbar[open] .urlbar-background) { background: var(--m-high) !important; }
 #urlbar[open] .urlbar-background { border-radius: 20px !important; box-shadow: 0 8px 24px rgba(0, 0, 0, .4) !important; }
 .urlbarView-row-inner { border-radius: 14px !important; }
 .urlbarView-row[selected] > .urlbarView-row-inner { background: var(--m-sel) !important; color: var(--m-onsel) !important; }

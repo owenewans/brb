@@ -912,7 +912,7 @@ Item {
                                 } else if (root.suggestions.length && (event.key === Qt.Key_Up || event.key === Qt.Key_Left)) {
                                     root.suggested = (root.suggested + root.suggestions.length - 1) % root.suggestions.length
                                     event.accepted = true
-                                } else if (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_V) {
+                                } else if (event.matches(StandardKey.Paste) || (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_V)) {
                                     paste.running = true
                                     event.accepted = true
                                 } else if (event.key === Qt.Key_Up && !input.text && Afk.items.length) {
@@ -1054,14 +1054,23 @@ Item {
         id: paste
         command: ["sh", "-c", `
             types=$(wl-paste --list-types 2>/dev/null)
-            case "$types" in
-            *text/uri-list*) echo files; wl-paste --no-newline --type text/uri-list; exit ;;
-            *image/png*) kind=png ;;
-            *image/jpeg*) kind=jpeg ;;
-            *) echo text; wl-paste --no-newline --type text 2>/dev/null; exit ;;
-            esac
-            mkdir -p "$1/files"; dir=$(mktemp -d "$1/files/XXXXXX")
-            wl-paste --type image/$kind > "$dir/pasted.$kind"; echo files; echo "$dir/pasted.$kind"`, "paste", Afk.home]
+            if printf '%s\n' "$types" | grep -qx 'text/uri-list'; then
+                uris=$(wl-paste --no-newline --type text/uri-list 2>/dev/null | grep '^file://' || true)
+                if [ -n "$uris" ]; then echo files; printf '%s\n' "$uris"; exit; fi
+            fi
+            mime=
+            for m in image/png image/jpeg image/webp image/gif image/avif; do
+                if printf '%s\n' "$types" | grep -qx "$m"; then mime=$m; break; fi
+            done
+            if [ -n "$mime" ]; then
+                ext=${mime#image/}; [ "$ext" = jpeg ] && ext=jpg
+                mkdir -p "$1/files"; dir=$(mktemp -d "$1/files/XXXXXX")
+                if wl-paste --type "$mime" > "$dir/pasted.$ext" 2>/dev/null && [ -s "$dir/pasted.$ext" ]; then
+                    echo files; echo "$dir/pasted.$ext"; exit
+                fi
+                rm -rf "$dir"
+            fi
+            echo text; wl-paste --no-newline --type text 2>/dev/null`, "paste", Afk.home]
         stdout: StdioCollector {
             onStreamFinished: {
                 const cut = text.indexOf("\n"), what = text.slice(0, cut), rest = text.slice(cut + 1)

@@ -28,6 +28,7 @@ func TestParse(t *testing.T) {
 		{"ss://2022-blake3-aes-128-gcm:a%2Bb%3D@s.example:8388#SS22", "shadowsocks", "SS22", "password=a+b="},
 		{"ss://" + base64.StdEncoding.EncodeToString([]byte("chacha20-ietf-poly1305:pw@old.example:1234")) + "#Old", "shadowsocks", "Old", "server_port=1234"},
 		{"tuic://u-1:pw@q.example:443?congestion_control=bbr&alpn=h3&sni=s.example#T", "tuic", "T", "password=pw"},
+		{"juicity://u-1:pw@j.example:443?congestion_control=bbr&sni=s.example&allow_insecure=1&pinned_certchain_sha256=HASH#J", "juicity", "J", "pinned_certchain_sha256=HASH"},
 	}
 	for _, c := range cases {
 		s, err := parse(c.uri)
@@ -39,9 +40,12 @@ func TestParse(t *testing.T) {
 			t.Errorf("%s: got %s %q", c.uri, s.Kind, s.Name)
 		}
 		var obj map[string]any
-		if s.Hy != nil {
+		switch {
+		case s.Hy != nil:
 			obj = s.Hy.config(1)
-		} else {
+		case s.Ju != nil:
+			obj = s.Ju.config(1)
+		default:
 			obj = s.Outbound
 		}
 		key, want, _ := cut(c.want)

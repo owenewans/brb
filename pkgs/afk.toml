@@ -1,6 +1,6 @@
 name = "afk"
 version = "0.1.2.20261216"
-rev = 3
+rev = 4
 desc = "your agent: afk, afkd and the afk-gui window"
 home = "https://github.com/owenewans/afk"
 # repo is empty on purpose: main is ahead of the last tag, and brb up would install the tag.
@@ -15,14 +15,15 @@ build = '''
 cd afk-*/
 # once a patch is merged into main, its step is simply skipped.
 # plain.patch: `afk -plain -p -`, a question with no tools, for the shell's Transform
-for p in desktop plain; do
+for p in desktop plain paste; do
     patch -p1 -R --dry-run -s -f <"$PKG/$p.patch" >/dev/null || patch -p1 <"$PKG/$p.patch"
 done
 export GOFLAGS=-trimpath
 go build -ldflags '-s -w' -o bin/ ./cmd/afk ./cmd/afkd
 CGO_ENABLED=1 go build -ldflags '-s -w' -tags desktop,production,webkit2_41 -o bin/ ./cmd/afk-gui
 for b in afk afkd afk-gui; do install -Dm755 "bin/$b" "$DESTDIR/usr/bin/$b"; done
-install -Dm644 asset/afk.desktop "$DESTDIR/usr/share/applications/afk.desktop"
+sed 's|@bin@|/usr/bin|g' asset/afk.desktop > afk.desktop
+install -Dm644 afk.desktop "$DESTDIR/usr/share/applications/afk.desktop"
 install -Dm644 asset/icon.svg "$DESTDIR/usr/share/icons/hicolor/scalable/apps/afk.svg"
 install -Dm644 man "$DESTDIR/usr/share/man/man1/afk.1"
 '''

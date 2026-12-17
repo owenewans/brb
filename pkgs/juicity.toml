@@ -1,0 +1,18 @@
+name = "juicity"
+version = "0.5.0"
+rev = 1
+desc = "the juicity client: brb-vpn runs one for every juicity server"
+home = "https://github.com/juicity/juicity"
+repo = "juicity/juicity"
+
+src = [{ url = "https://github.com/juicity/juicity/archive/refs/tags/v{version}.tar.gz", sha256 = "bc3cab6a52546a17a2f6387fc6d500543e907a2f8573c3e9fcea25903e62b782" }]
+
+deps = ["glibc"]
+needs = ["go"]
+
+build = '''
+cd juicity-*/
+export GOFLAGS=-trimpath CGO_ENABLED=0
+go build -ldflags '-s -w' -o juicity-client ./cmd/client
+install -Dm755 juicity-client "$DESTDIR/usr/bin/juicity-client"
+'''

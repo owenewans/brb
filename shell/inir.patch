@@ -290,7 +290,7 @@ index b898395..49012b2 100644
 +                                        execute: () => {
 +                                            root.copyEntry(raw)
 +                                            GlobalStates.clipboardOpen = false
-+                                            Quickshell.execDetached(["sh", "-c", "sleep 0.12; exec afk-grab clip"])
++                                            Quickshell.execDetached(["sh", "-c", "sleep 0.25; exec afk-grab clip"])
 +                                        },
 +                                    },
                                      {

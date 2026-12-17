@@ -54,11 +54,36 @@ stdin)
     [ "$PWD" = / ] || dir=$PWD
     ;;
 clip)
-    if timeout 2 wl-paste --list-types 2>/dev/null | grep -qx 'image/png'; then
+    types=$(timeout 2 wl-paste --list-types 2>/dev/null || :)
+    img_mime=
+    for m in image/png image/jpeg image/webp image/gif image/avif; do
+        if printf '%s\n' "$types" | grep -qx "$m"; then
+            img_mime=$m
+            break
+        fi
+    done
+    if [ -n "$img_mime" ]; then
         kind=shot
-        find "$run" -name 'clip-*.png' -mmin +60 -delete
-        file=$run/clip-$(date +%s).png
-        timeout 3 wl-paste --type image/png >"$file" 2>/dev/null || { rm -f "$file"; file=; }
+        ext=${img_mime#image/}
+        [ "$ext" = jpeg ] && ext=jpg
+        find "$run" -name 'clip-*' -mmin +60 -delete
+        file=$run/clip-$(date +%s).$ext
+        if ! timeout 3 wl-paste --type "$img_mime" >"$file" 2>/dev/null || [ ! -s "$file" ]; then
+            rm -f "$file"
+            file=
+        fi
+    elif printf '%s\n' "$types" | grep -qx 'text/uri-list'; then
+        uri=$(timeout 2 wl-paste --no-newline --type text/uri-list 2>/dev/null | grep -m1 '^file://' || :)
+        if [ -n "$uri" ]; then
+            path=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(urllib.parse.urlparse(sys.argv[1]).path))' "$uri" 2>/dev/null || :)
+            if [ -n "$path" ] && [ -f "$path" ]; then
+                kind=shot
+                file=$path
+            fi
+        fi
+        if [ -z "$file" ]; then
+            timeout 2 wl-paste --no-newline --type text 2>/dev/null | head -c 60000 >"$run/text" || :
+        fi
     else
         timeout 2 wl-paste --no-newline --type text 2>/dev/null | head -c 60000 >"$run/text" || :
     fi

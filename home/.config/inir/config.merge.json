@@ -154,7 +154,7 @@
       "enablePearDesktop": false,
       "enableCava": true,
       "terminals": {
-        "kitty": true,
+        "kitty": false,
         "alacritty": false,
         "foot": false,
         "wezterm": false,

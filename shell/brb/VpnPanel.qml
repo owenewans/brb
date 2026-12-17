@@ -41,7 +41,7 @@ LazyLoader {
     }
 
     function kindLabel(kind: string): string {
-        return ({ hysteria2: "HY2", vless: "VLESS", vmess: "VMESS", trojan: "TROJAN", shadowsocks: "SS", tuic: "TUIC" })[kind] ?? "?"
+        return ({ hysteria2: "HY2", juicity: "JUICITY", vless: "VLESS", vmess: "VMESS", trojan: "TROJAN", shadowsocks: "SS", tuic: "TUIC" })[kind] ?? "?"
     }
     function delayColor(ms: int): color {
         if (ms < 0) return Appearance.colors.colError

@@ -74,6 +74,16 @@
       "name": "brb_eza",
       "input": "brb/eza.yml",
       "output": "~/.config/eza/theme.yml"
+    },
+    {
+      "name": "brb_kitty",
+      "input": "brb/kitty.conf",
+      "output": "~/.config/kitty/theme.conf"
+    },
+    {
+      "name": "brb_fish_colors",
+      "input": "brb/fish-colors.fish",
+      "output": "~/.config/fish/conf.d/zz-brb-colors.fish"
     }
   ]
 }

@@ -30,6 +30,7 @@ import (
 var (
 	singBin = "/usr/bin/sing-box"
 	hyBin   = "/usr/bin/hysteria"
+	juBin   = "/usr/bin/juicity-client"
 )
 
 const (
@@ -462,19 +463,31 @@ func start(nodes []ready, selected string, tun bool, api, dir string, uid, gid i
 		dir: dir, api: api, secret: hex.EncodeToString(secret), selected: selected,
 		hys: map[string]*exec.Cmd{}, done: make(chan struct{}), stopping: make(chan struct{}),
 	}
-	// the original hysteria client, one per server, as the user: sing-box reaches it over socks5
+	// external clients (hysteria2, juicity), one per server, as the user: sing-box reaches them over socks5
 	for _, r := range nodes {
-		if r.srv.Hy == nil {
+		var bin string
+		var args []string
+		var conf map[string]any
+		cfg := filepath.Join(hyDir, r.node.ID+".json")
+		switch {
+		case r.srv.Hy != nil:
+			bin = hyBin
+			args = []string{"client", "-c", cfg, "--log-level", "warn", "--disable-update-check"}
+			conf = r.srv.Hy.config(r.port)
+		case r.srv.Ju != nil:
+			bin = juBin
+			args = []string{"run", "-c", cfg}
+			conf = r.srv.Ju.config(r.port)
+		default:
 			continue
 		}
-		cfg := filepath.Join(hyDir, r.node.ID+".json")
-		b, _ := json.MarshalIndent(r.srv.Hy.config(r.port), "", "  ")
+		b, _ := json.MarshalIndent(conf, "", "  ")
 		if err := os.WriteFile(cfg, b, 0o600); err != nil {
 			e.stop()
 			return nil, err
 		}
 		_ = os.Chown(cfg, uid, gid)
-		go e.keep(r.node.ID, cfg, filepath.Join(hyDir, r.node.ID+".log"), uid, gid)
+		go e.keep(r.node.ID, bin, args, cfg, filepath.Join(hyDir, r.node.ID+".log"), uid, gid)
 	}
 	exclude := []string{}
 	if tun {
@@ -518,15 +531,15 @@ func start(nodes []ready, selected string, tun bool, api, dir string, uid, gid i
 	}
 }
 
-// keep runs one hysteria client and starts it again when it falls over, until the engine stops
-func (e *engine) keep(id, cfg, logPath string, uid, gid int) {
+// keep runs one external client (hysteria or juicity-client) and starts it again when it falls over, until the engine stops
+func (e *engine) keep(id, bin string, args []string, cfg, logPath string, uid, gid int) {
 	for {
 		logf, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 		if err != nil {
 			return
 		}
 		_ = logf.Chown(uid, gid)
-		cmd := exec.Command(hyBin, "client", "-c", cfg, "--log-level", "warn", "--disable-update-check")
+		cmd := exec.Command(bin, args...)
 		cmd.Stdout, cmd.Stderr = logf, logf
 		cmd.Dir = filepath.Dir(cfg)
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}

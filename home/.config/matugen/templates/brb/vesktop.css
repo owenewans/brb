@@ -197,6 +197,7 @@
 
     --button-positive-background: {{colors.app_success.default.hex}} !important;
     --button-positive-background-hover: color-mix(in srgb, {{colors.app_success.default.hex}} 90%, {{colors.on_surface.default.hex}}) !important;
+    --button-positive-text: {{colors.app_background.default.hex}} !important;
 
     --button-outline-primary-text: {{colors.on_surface.default.hex}} !important;
     --button-outline-primary-text-hover: {{colors.on_surface.default.hex}} !important;
@@ -328,4 +329,19 @@
     color: {{colors.app_background.default.hex}} !important;
     --white: {{colors.app_background.default.hex}} !important;
     --white-500: {{colors.app_background.default.hex}} !important;
+}
+
+/* Add Friend tab button and filled brand buttons: dark text on primary/white fill */
+.theme-dark [class*="addFriend"]:not([aria-selected="true"]),
+.theme-light [class*="addFriend"]:not([aria-selected="true"]),
+.theme-dark [class*="addFriend"]:not([aria-selected="true"]) *,
+.theme-light [class*="addFriend"]:not([aria-selected="true"]) *,
+.theme-dark button[class*="lookFilled"][class*="colorBrand"],
+.theme-light button[class*="lookFilled"][class*="colorBrand"] {
+    color: {{colors.app_background.default.hex}} !important;
+    --white: {{colors.app_background.default.hex}} !important;
+    --white-500: {{colors.app_background.default.hex}} !important;
+    --text-normal: {{colors.app_background.default.hex}} !important;
+    --interactive-active: {{colors.app_background.default.hex}} !important;
+    --interactive-text-active: {{colors.app_background.default.hex}} !important;
 }

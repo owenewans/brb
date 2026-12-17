@@ -32,7 +32,7 @@ func prepare(nodes []Node, firstPort int) (out []ready, bad map[string]string) {
 			continue
 		}
 		r := ready{node: n, srv: s}
-		if s.Hy != nil {
+		if s.Hy != nil || s.Ju != nil {
 			r.port = port
 			port++
 		}
@@ -42,7 +42,7 @@ func prepare(nodes []Node, firstPort int) (out []ready, bad map[string]string) {
 }
 
 func outbound(r ready) map[string]any {
-	if r.srv.Hy != nil {
+	if r.srv.Hy != nil || r.srv.Ju != nil {
 		return map[string]any{"type": "socks", "tag": r.node.ID, "server": "127.0.0.1", "server_port": r.port, "version": "5"}
 	}
 	o := map[string]any{"tag": r.node.ID}
@@ -112,7 +112,7 @@ func singBox(nodes []ready, selected string, api, secret string, tun bool, exclu
 			map[string]any{"protocol": "dns", "action": "hijack-dns"},
 			map[string]any{"ip_is_private": true, "outbound": "direct"},
 			// the hysteria clients reach their servers themselves
-			map[string]any{"process_name": []string{"hysteria"}, "outbound": "direct"},
+			map[string]any{"process_name": []string{"hysteria", "juicity-client"}, "outbound": "direct"},
 		},
 	}
 	return c
@@ -123,7 +123,7 @@ func singBox(nodes []ready, selected string, api, secret string, tun bool, exclu
 func hysteriaHosts(nodes []ready) []string {
 	hosts := map[string]bool{}
 	for _, r := range nodes {
-		if r.srv.Hy != nil {
+		if r.srv.Hy != nil || r.srv.Ju != nil {
 			hosts[r.srv.Host] = true
 		}
 	}
