@@ -332,40 +332,38 @@ func write(path string, b []byte, mode fs.FileMode) error {
 	return os.Rename(f.Name(), path)
 }
 
-// renderColours fills in the colour templates from the wallpaper the way the shell's installer does, for when no
-// shell runs to do it: the same tool, the same inputs, so the colours match the ones the shell shows.
+// renderColours colours everything from the wallpaper for when no shell runs to do it: the two steps the shell
+// itself runs when the wallpaper changes (the palette and the templates, then the terminals and the apps), with its
+// own settings, so the first session looks the way every later one does.
 func renderColours(wall string) error {
 	home, _ := os.UserHomeDir()
-	gen := filepath.Join(home, ".local/state/quickshell/user/generated")
 	accel := filepath.Join(home, ".local/share/inir/accel/current/inir-accel")
+	shell := filepath.Join(home, ".config/quickshell/inir")
 	if _, err := os.Stat(accel); err != nil {
 		return err
 	}
-	mode := "dark"
+	palette := "auto"
 	if b, err := os.ReadFile(filepath.Join(home, ".config/inir/config.json")); err == nil {
 		var c struct {
 			Appearance struct {
-				Palette struct{ Mode string } `json:"palette"`
+				Palette struct{ Type string } `json:"palette"`
 			} `json:"appearance"`
 		}
-		if json.Unmarshal(b, &c) == nil && c.Appearance.Palette.Mode == "light" {
-			mode = "light"
+		if json.Unmarshal(b, &c) == nil && c.Appearance.Palette.Type != "" {
+			palette = c.Appearance.Palette.Type
 		}
 	}
-	scss, err := os.Create(filepath.Join(gen, "material_colors.scss"))
-	if err != nil {
-		return err
+	regen := []string{"switchwall-native", shell, "--noswitch", "--auto-only", "--image", wall}
+	if palette != "auto" {
+		regen = append(regen, "--type", palette)
 	}
-	defer scss.Close()
-	c := exec.Command(accel, "material-colors", "--path", wall, "--mode", mode,
-		"--termscheme", filepath.Join(home, ".config/quickshell/inir/defaults/colors/terminal/scheme-base.json"), "--blend_bg_fg",
-		"--json-output", filepath.Join(gen, "colors.json"), "--palette-output", filepath.Join(gen, "palette.json"),
-		"--terminal-output", filepath.Join(gen, "terminal.json"), "--meta-output", filepath.Join(gen, "theme-meta.json"),
-		"--render-templates", filepath.Join(home, ".config/matugen"))
-	var errs bytes.Buffer
-	c.Stdout, c.Stderr = scss, &errs
-	if err := c.Run(); err != nil {
-		return fmt.Errorf("%v: %s", err, bytes.TrimSpace(errs.Bytes()))
+	for _, args := range [][]string{regen, {"applycolor-native", filepath.Join(shell, "defaults/colors")}} {
+		var out bytes.Buffer
+		c := exec.Command(accel, args...)
+		c.Stdout, c.Stderr = &out, &out
+		if err := c.Run(); err != nil {
+			return fmt.Errorf("%s: %v: %s", args[0], err, bytes.TrimSpace(out.Bytes()))
+		}
 	}
 	return nil
 }
