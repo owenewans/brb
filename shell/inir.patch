@@ -11,6 +11,21 @@ index 18ae370..0c7fbd5 100644
          property string theme: "auto" // Theme preset ID: "auto" for wallpaper-based, or preset name like "gruvbox-dark", "catppuccin-mocha", "custom", etc.
          property bool colorInvert: false // Rotate all m3 colors 180° (complementary palette). Shell-only, does not affect external apps.
          property list<string> recentThemes: []  // Last 4 used themes
+diff --git a/modules/common/functions/StringUtils.qml b/modules/common/functions/StringUtils.qml
+index 3e2b3e1..f73b67c 100644
+--- a/modules/common/functions/StringUtils.qml
++++ b/modules/common/functions/StringUtils.qml
+@@ -324,6 +324,10 @@ Singleton {
+             return text.slice(math.length).trim()
+         if (!/\d/.test(text))
+             return ""
++        // brb: a question or a sentence is not a sum, even with a number in it ("how do I free port 8080?"
++        // came back as 2.196371717E-34 t·B³); "5 feet in meters" and "10% of 250" still are
++        if (/\?\s*$/.test(text) || (text.match(/[A-Za-z]{2,}/g) ?? []).length >= 4)
++            return ""
+         const commands = [prefixes?.action ?? "/", prefixes?.app ?? ">",
+             prefixes?.clipboard ?? ";", prefixes?.emojis ?? ":",
+             prefixes?.shellCommand ?? "$", prefixes?.webSearch ?? "?"]
 diff --git a/modules/common/widgets/AppTintEffect.qml b/modules/common/widgets/AppTintEffect.qml
 new file mode 100644
 index 0000000..bfa3b9b
