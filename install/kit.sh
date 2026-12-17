@@ -53,7 +53,7 @@ while read -r name version; do
 done < <(awk -F'"' 'FNR==1 { rev=1 } /^name *=/ { n=$2 } /^version *=/ { v=$2 } /^rev *=/ { split($0,a,"="); rev=a[2]+0 } /^build *=/ { print n, v "_" rev }' "$repo"/pkgs/*.toml)
 if [ ${#need[@]} -gt 0 ]; then
     echo "kit: not built yet: ${need[*]}" >&2
-    die "they are built on Void: brb pkg build NAME (see readme, Building)"
+    die "they are built on Void: brb pkg build NAME"
 fi
 rm -f "$kit"/brb/*-repodata
 xbps xbps-rindex -a "$kit"/brb/*.xbps >/dev/null
@@ -157,7 +157,7 @@ echo "   $(du -h "$kit/shell/home.tar.zst" | cut -f1)"
 
 say "The dictation model"
 for f in encoder.onnx advance.onnx vocab.json; do
-    [ -s "$speech/$f" ] || die "no $speech/$f. Make it with speech/export.py (see readme, Dictation)"
+    [ -s "$speech/$f" ] || die "no $speech/$f. Make it with speech/export.py (the steps are at its top)"
 done
 cp -u "$speech"/{encoder.onnx,advance.onnx,vocab.json} "$kit/speech/"
 

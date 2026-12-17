@@ -143,7 +143,7 @@ func TestSingBoxAccepts(t *testing.T) {
 	}
 }
 
-// a real run against local servers (BRB_RIG=1, see the brb-vpn notes in the readme): the original hysteria clients, the
+// a real run against local servers (BRB_RIG=1, with BRB_HYSTERIA and BRB_SSPW): the original hysteria clients, the
 // delays, a switch of server
 func TestRig(t *testing.T) {
 	if os.Getenv("BRB_RIG") == "" {

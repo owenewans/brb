@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""brb in a virtual machine: a clean install from the kit, then the desktop in a window or headless.
+"""brb in a virtual machine: the stick, the installer and the desktop, without touching this computer.
 
-  dev/vm window              start the installed system in a window on this screen
-  dev/vm install             a fresh disk, the Void stick and the kit; the installer runs on its own
+  dev/vm try                 the way to look at it: a window with brb's stick in it. The first time you go
+                             through the installer (pick the empty 96 GB disk, type its name, a password), then
+                             it starts from the disk; every later time straight into the desktop
+  dev/vm try --fresh         throw that system away and install again
+  dev/vm window              the installed system in a window, without the stick
+  dev/vm install             a fresh disk and the stick, headless; the installer starts on its own
   dev/vm start               the installed system, headless (for shot, key, type, click)
   dev/vm stop
   dev/vm shot FILE.png       what the screen shows now
@@ -13,8 +17,9 @@
   dev/vm ssh [COMMAND]       a shell as the user in the running system (port 2222)
   dev/vm push FILE... DEST   copy files into it
 
-Everything lives in $BRB_CACHE/vm (by default ~/.cache/brb/vm): the disks, the sockets, the log. The kit is
-$BRB_CACHE/kit. Nothing here needs root, and nothing outside that folder is touched.
+Everything lives in $BRB_CACHE/vm (by default ~/.cache/brb/vm): the disk, the sockets, the log. The stick is
+$BRB_CACHE/brb.iso (install/iso.sh). Nothing here needs root, and nothing outside that folder is touched.
+BRB_VM_CPUS, BRB_VM_MEM and BRB_VM_DISK change the machine (8, 8G, 96G); BRB_VM_FULL=1 opens it full screen.
 
 qemu needs virtio-vga-gl and a display (gtk or egl-headless). When the system's qemu has no such modules, put them
 in $BRB_CACHE/qemu/root (the packages qemu-hw-display-virtio-*, qemu-ui-*, virglrenderer and vte3, unpacked);
@@ -24,12 +29,11 @@ import json, os, shlex, shutil, socket, subprocess, sys, time
 
 CACHE = os.environ.get("BRB_CACHE") or os.path.expanduser("~/.cache/brb")
 KIT = os.path.join(CACHE, "kit")
+STICK = os.path.join(CACHE, "brb.iso")
 DIR = os.path.join(CACHE, "vm")
 QMP = os.path.join(DIR, "qmp.sock")
 DISK = os.path.join(DIR, "brb.qcow2")
-KITIMG = os.path.join(DIR, "kit.img")
 VARS = os.path.join(DIR, "efivars.fd")
-ISO = "void-live-x86_64-20250202-base.iso"
 W, H = 1920, 1080
 SSH_PORT = int(os.environ.get("BRB_VM_SSH", "2222"))
 
@@ -216,55 +220,41 @@ def shot(m, out):
             die("no picture of the screen: " + r["error"]["desc"])
 
 
-def kit_image():
-    """The kit on an ext4 disk, the way it sits on the external disk: brb/kit."""
-    if not os.path.exists(os.path.join(KIT, "sums")):
-        die(f"no kit in {KIT}: install/kit.sh {KIT}")
-    stage = os.path.join(DIR, "stage")
-    shutil.rmtree(stage, ignore_errors=True)
-    os.makedirs(os.path.join(stage, "brb"))
-    # a copy, not links: mkfs.ext4 -d keeps links as links; cp tries a reflink first, so this is quick
-    subprocess.run(["cp", "-a", "--reflink=auto", KIT, os.path.join(stage, "brb", "kit")], check=True)
-    size = int(subprocess.run(["du", "-sb", stage], capture_output=True, text=True).stdout.split()[0])
-    if os.path.exists(KITIMG):
-        os.remove(KITIMG)
-    subprocess.run(["truncate", "-s", str(int(size * 1.15) + (1 << 30)), KITIMG], check=True)
-    subprocess.run(["mkfs.ext4", "-q", "-F", "-L", "BRBKIT", "-E", "root_owner=0:0", "-d", stage, KITIMG], check=True)
-    shutil.rmtree(stage)
-
-
-def wait_for(m, seconds):
-    time.sleep(seconds)
-
-
-def install():
-    kit_image()
+def fresh_disk():
     for f in (DISK, VARS):
         if os.path.exists(f):
             os.remove(f)
+    os.makedirs(DIR, exist_ok=True)
     subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", DISK, os.environ.get("BRB_VM_DISK", "96G")], check=True)
-    qemu([
-        "-drive", f"file={DISK},if=none,id=d0,format=qcow2,discard=unmap", "-device", "nvme,drive=d0,serial=brb0,bootindex=1",
-        "-drive", f"file={KITIMG},if=none,id=d1,format=raw", "-device", "virtio-blk-pci,drive=d1",
-        "-drive", f"file={os.path.join(KIT, ISO)},if=none,id=cd,media=cdrom,readonly=on",
-        "-device", "ide-cd,drive=cd,bootindex=0",
-    ], gl=False)  # the installer is a text console; and a screendump of a gl console is empty until something draws
-    m = Monitor()
-    print("booting the stick")
-    time.sleep(55)   # the loader's menu waits, then the live system boots to a console; slower when the host is busy
-    type_(m, "root\n")
-    time.sleep(1.5)
-    type_(m, "voidlinux\n")
-    time.sleep(2.5)
-    type_(m, "mkdir -p /mnt/d && mount LABEL=BRBKIT /mnt/d && sh /mnt/d/brb/kit/install\n")
-    print("the installer is on screen: dev/vm shot, dev/vm key ...")
+
+
+def drives(stick):
+    """the disk first: empty, the firmware falls through to the stick; installed, it starts from the disk"""
+    d = ["-drive", f"file={DISK},if=none,id=d0,format=qcow2,discard=unmap", "-device", "nvme,drive=d0,serial=brb0,bootindex=0"]
+    if stick:
+        if not os.path.exists(STICK):
+            die(f"no stick: install/iso.sh makes {STICK}")
+        d += ["-drive", f"file={STICK},if=none,id=st,format=raw,readonly=on",
+              "-device", "usb-storage,drive=st,removable=on,bootindex=1"]
+    return d
+
+
+def install():
+    fresh_disk()
+    qemu(drives(True), gl=False)  # the installer is a text console; a screendump of a gl console is empty until it draws
+    print("the stick starts and the installer comes up on its own: dev/vm shot, dev/vm key ...")
+
+
+def try_(fresh):
+    if fresh or not os.path.exists(DISK):
+        fresh_disk()
+    qemu(drives(True), window=True)
 
 
 def start(window=False):
     if not os.path.exists(DISK):
-        die("nothing installed yet: dev/vm install")
-    qemu(["-drive", f"file={DISK},if=none,id=d0,format=qcow2,discard=unmap", "-device", "nvme,drive=d0,serial=brb0"],
-         window=window)
+        die("nothing installed yet: dev/vm try")
+    qemu(drives(False), window=window)
 
 
 def ssh(args, copy=None):
@@ -295,6 +285,8 @@ def main():
     c = a[0]
     if c == "install":
         install()
+    elif c == "try":
+        try_("--fresh" in a[1:])
     elif c == "start":
         start()
     elif c == "window":
@@ -306,8 +298,6 @@ def main():
                 Monitor().cmd("quit")
             except Exception:
                 os.kill(pid, 15)
-    elif c == "kit":
-        kit_image()
     elif c == "ssh":
         ssh(a[1:])
     elif c == "push":

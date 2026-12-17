@@ -89,7 +89,7 @@ type runStep struct {
 
 func install(args []string) error {
 	if len(args) < 1 {
-		return errors.New("brb install KIT")
+		return errors.New("brb install KIT [BACKUP]")
 	}
 	kit, err := filepath.Abs(args[0])
 	if err != nil {
@@ -97,9 +97,17 @@ func install(args []string) error {
 	}
 	in := &installer{kit: kit, pick: -1}
 	in.user = hostUser(filepath.Join(kit, "repo/system/host.toml"))
-	if parent := filepath.Dir(kit); fileExists(filepath.Join(parent, "ok")) {
-		in.backup = parent
-		in.backupInfo = readKV(filepath.Join(parent, "ok"))
+	// the backup is the folder next to the kit (both on the external disk), or the one given: the kit on the
+	// stick, the backup on another disk
+	backup := filepath.Dir(kit)
+	if len(args) > 1 && args[1] != "" {
+		if backup, err = filepath.Abs(args[1]); err != nil {
+			return err
+		}
+	}
+	if fileExists(filepath.Join(backup, "ok")) {
+		in.backup = backup
+		in.backupInfo = readKV(filepath.Join(backup, "ok"))
 	}
 	t, err := rawTerminal()
 	if err != nil {
@@ -161,7 +169,7 @@ func (in *installer) welcome(keys chan string, sig chan os.Signal) screenFn {
 			in.footer(&b, "esc quit")
 		case ready:
 			if in.backup == "" {
-				line(&b, red+"There is no backup next to the kit: your new home starts empty."+reset)
+				line(&b, red+"No backup was found: your new home starts empty."+reset)
 			}
 			in.footer(&b, "enter continue", "esc quit")
 		default:
@@ -809,6 +817,7 @@ func listDisks() []disk {
 		}
 		return name
 	}
+	live := liveDisks()
 	var disks []disk
 	for _, n := range all {
 		if n.Type != "disk" || n.Pkname != "" {
@@ -826,6 +835,8 @@ func listDisks() []disk {
 			}
 		}
 		switch {
+		case live[n.Name]:
+			d.Busy = "the stick this runs from"
 		case n.Ro:
 			d.Busy = "read-only"
 		case busy:
@@ -836,6 +847,54 @@ func listDisks() []disk {
 		disks = append(disks, d)
 	}
 	return disks
+}
+
+// liveDisks: the disks under the live system's medium. Started from Ventoy, the image is a device-mapper
+// device over the stick, so the stick itself has nothing mounted and would look free.
+func liveDisks() map[string]bool {
+	out := map[string]bool{}
+	info, err := os.ReadFile("/proc/self/mountinfo")
+	if err != nil {
+		return out
+	}
+	var src string
+	for _, l := range strings.Split(string(info), "\n") {
+		f := strings.Fields(l)
+		if len(f) < 10 || f[4] != "/run/initramfs/live" {
+			continue
+		}
+		for i := 6; i < len(f)-2; i++ {
+			if f[i] == "-" {
+				src = f[i+2]
+			}
+		}
+	}
+	if src == "" {
+		return out
+	}
+	if r, err := filepath.EvalSymlinks(src); err == nil {
+		src = r
+	}
+	var walk func(name string, depth int)
+	walk = func(name string, depth int) {
+		if depth > 8 {
+			return
+		}
+		slaves, _ := os.ReadDir("/sys/class/block/" + name + "/slaves")
+		if len(slaves) > 0 {
+			for _, sl := range slaves {
+				walk(sl.Name(), depth+1)
+			}
+			return
+		}
+		// a partition: its disk is the folder it sits in
+		if p, err := filepath.EvalSymlinks("/sys/class/block/" + name); err == nil && fileExists(filepath.Join(p, "partition")) {
+			name = filepath.Base(filepath.Dir(p))
+		}
+		out[name] = true
+	}
+	walk(filepath.Base(src), 0)
+	return out
 }
 
 // ---------------------------------------------------------------- drawing

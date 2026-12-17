@@ -1,0 +1,45 @@
+#!/bin/sh
+# brb's stick: the kit is on it; the backup is looked for on every other disk, then the installer starts.
+kit=/run/initramfs/live/brb/kit
+look=/run/brb-backup
+
+if [ ! -f "$kit/install" ]; then
+    echo "brb: there is no kit on this stick ($kit)."
+    exit 1
+fi
+
+# a folder brb/ with ok in it, made by install/backup.sh, a few levels down on any disk; mounted read-only, which
+# also keeps the installer from offering that disk
+find_backup() {
+    lsblk -nrpo PATH,FSTYPE,MOUNTPOINT | while read -r dev fs mnt; do
+        [ -n "$fs" ] && [ -z "$mnt" ] || continue
+        case $fs in swap | crypto_LUKS | LVM2_member | linux_raid_member | iso9660 | squashfs) continue ;; esac
+        dir=$look/$(basename "$dev")
+        mkdir -p "$dir"
+        if mount -o ro "$dev" "$dir" 2>/dev/null; then
+            ok=$(find "$dir" -maxdepth 5 -path '*/brb/ok' -type f 2>/dev/null | head -n 1)
+            if [ -n "$ok" ] && [ -d "$(dirname "$ok")/data" ]; then
+                dirname "$ok"
+                return
+            fi
+            umount "$dir"
+        fi
+        rmdir "$dir" 2>/dev/null
+    done
+}
+
+while :; do
+    echo "Looking for the backup on the other disks..."
+    backup=$(find_backup)
+    [ -z "$backup" ] || break
+    echo
+    echo "No backup found (a folder brb/ made by install/backup.sh)."
+    printf "Plug the disk in and press Enter to look again, or type n to go on with an empty home: "
+    read -r answer
+    [ "$answer" != n ] || break
+done
+[ -z "$backup" ] || echo "Backup: $backup"
+
+sh "$kit/install" "$backup"
+echo
+echo "The installer stopped. brb-install starts it again; reboot or poweroff when you are done."
