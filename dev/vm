@@ -244,7 +244,7 @@ def install():
     ], gl=False)  # the installer is a text console; and a screendump of a gl console is empty until something draws
     m = Monitor()
     print("booting the stick")
-    time.sleep(40)   # the loader's menu waits, then the live system boots to a console
+    time.sleep(55)   # the loader's menu waits, then the live system boots to a console; slower when the host is busy
     type_(m, "root\n")
     time.sleep(1.5)
     type_(m, "voidlinux\n")
