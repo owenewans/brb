@@ -66,7 +66,7 @@ Item {
         else if (event.modifiers !== Qt.ControlModifier) return false
         else if (event.key === Qt.Key_N) Afk.newSession()
         else if (event.key === Qt.Key_K) root.sheet = "sessions"
-        else if (event.key === Qt.Key_M) root.sheet = "models"
+        else if (event.key === Qt.Key_M) root.sheet = Afk.signedOut ? "signin" : "models"
         else if (event.key === Qt.Key_C && Afk.running && !input.selectedText) Afk.stop()
         else return false
         return true
@@ -79,6 +79,7 @@ Item {
     readonly property var commands: [
         { name: "new", description: Translation.tr("Start a new session"), run: () => Afk.newSession() },
         { name: "sessions", description: Translation.tr("Switch to another session"), run: () => root.sheet = "sessions" },
+        { name: "login", description: Translation.tr("Sign in to a subscription or add an API key"), run: () => root.sheet = "signin" },
         { name: "model", description: Translation.tr("Choose the model and how hard it thinks"), run: () => root.sheet = "models" },
         { name: "folder", description: Translation.tr("Choose the folder of a new session"), run: () => root.sheet = "folders" },
         { name: "limits", description: Translation.tr("What is left of every plan"), run: () => root.sheet = "limits" },
@@ -95,6 +96,11 @@ Item {
             const command = root.suggestions[root.suggested]
             input.clear()
             command.run()
+            return
+        }
+        // nothing to answer with yet: signing in comes first, the words stay
+        if (Afk.signedOut && text.trim()) {
+            root.sheet = "signin"
             return
         }
         if (Afk.send(text)) input.clear()
@@ -330,7 +336,40 @@ Item {
                     color: Appearance.colors.colOnLayer1
                     text: Afk.missing ? Translation.tr("afk is not installed")
                         : !Afk.online ? (Afk.starting ? Translation.tr("Waking afk up…") : Translation.tr("afk is asleep"))
+                        : Afk.signedOut ? Translation.tr("Sign in to start")
                         : Afk.context ? Translation.tr("What about it?") : Translation.tr("What are we doing?")
+                }
+                StyledText {
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 320
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: Afk.signedOut
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    color: Appearance.colMetadataText
+                    text: Translation.tr("afk works with the subscription you already pay for, or with an API key")
+                }
+                RippleButton {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 8
+                    visible: Afk.signedOut
+                    implicitWidth: signInRow.implicitWidth + 32
+                    implicitHeight: 40
+                    buttonRadius: Appearance.rounding.full
+                    colBackground: Appearance.colors.colPrimary
+                    colBackgroundHover: Appearance.colors.colPrimaryHover
+                    colRipple: Appearance.colors.colPrimaryActive
+                    onClicked: root.sheet = "signin"
+                    contentItem: Item {
+                        RowLayout {
+                            id: signInRow
+                            anchors.centerIn: parent
+                            spacing: 8
+                            MaterialSymbol { text: "login"; iconSize: Appearance.font.pixelSize.larger; color: Appearance.colors.colOnPrimary }
+                            StyledText { text: Translation.tr("Sign in"); font.weight: Font.Medium; color: Appearance.colors.colOnPrimary }
+                        }
+                    }
                 }
 
                 // Asked about something on the screen: one click is often enough.
@@ -373,7 +412,7 @@ Item {
                 }
 
                 ColumnLayout {
-                    visible: !Afk.context && recent.count > 0
+                    visible: !Afk.context && !Afk.signedOut && recent.count > 0
                     Layout.fillWidth: true
                     Layout.maximumWidth: 420
                     Layout.alignment: Qt.AlignHCenter
@@ -469,6 +508,21 @@ Item {
                     Afk.setModel(id)
                     root.closeSheet()
                 }
+                actions: RippleButton {
+                    implicitWidth: accountsRow.implicitWidth + 20
+                    implicitHeight: 30
+                    buttonRadius: Appearance.rounding.full
+                    onClicked: root.sheet = "signin"
+                    contentItem: Item {
+                        RowLayout {
+                            id: accountsRow
+                            anchors.centerIn: parent
+                            spacing: 6
+                            MaterialSymbol { text: "key"; iconSize: Appearance.font.pixelSize.normal; color: Appearance.colors.colOnLayer1 }
+                            StyledText { text: Translation.tr("Accounts"); font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colOnLayer1 }
+                        }
+                    }
+                }
                 onRequestClose: root.closeSheet()
                 footer: Component {
                     ColumnLayout {
@@ -526,6 +580,195 @@ Item {
             }
 
             Limits { z: 5; anchors.fill: parent }
+
+            // Subscriptions sign in through the browser; the rest take an API key.
+            AfkPicker {
+                id: signin
+                z: 5
+                anchors.fill: parent
+                open: root.sheet === "signin"
+                icon: "key"
+                title: Translation.tr("Sign in")
+                placeholder: Translation.tr("Search providers")
+                property string keyFor: ""
+                property string keyName: ""
+                property string keyError: ""
+                onOpenChanged: {
+                    if (open) Afk.refreshAccounts()
+                    else {
+                        keyFor = ""
+                        keyError = ""
+                        if (Afk.signing) Afk.cancelSignIn()
+                    }
+                }
+                rows: {
+                    if (!open && !visible) return []
+                    const subs = Afk.accounts.filter(a => a.account), keys = Afk.accounts.filter(a => !a.account)
+                    return subs.map(a => ({
+                        id: "account:" + a.id, title: a.name, section: Translation.tr("Your subscription, in the browser"),
+                        icon: "open_in_new", mark: root.logoFor(a.id), hint: a.has ? Translation.tr("Signed in") : "",
+                        active: Afk.signing?.provider === a.id
+                    })).concat(keys.map(a => ({
+                        id: "key:" + a.id, title: a.name, section: Translation.tr("An API key"),
+                        icon: "key", mark: root.logoFor(a.id), hint: a.has ? (a.stored ? Translation.tr("Key saved") : Translation.tr("From %1").arg(a.env?.[0] ?? "")) : "",
+                        active: signin.keyFor === a.id
+                    })))
+                }
+                onPicked: id => {
+                    const cut = id.indexOf(":"), kind = id.slice(0, cut), provider = id.slice(cut + 1)
+                    const a = Afk.accounts.find(x => x.id === provider && x.account === (kind === "account"))
+                    if (kind === "account") {
+                        signin.keyFor = ""
+                        Afk.signIn(provider, a?.name ?? provider)
+                    } else {
+                        if (Afk.signing) Afk.cancelSignIn()
+                        signin.keyError = ""
+                        signin.keyName = a?.name ?? provider
+                        signin.keyFor = provider
+                    }
+                }
+                onRequestClose: root.closeSheet()
+                Connections {
+                    target: Afk
+                    function onSignedIn() { if (root.sheet === "signin") root.closeSheet() }
+                }
+                footer: Component {
+                    ColumnLayout {
+                        spacing: 8
+                        // waiting for the browser
+                        Rectangle {
+                            Layout.fillWidth: true
+                            visible: Afk.signing !== null
+                            implicitHeight: waitColumn.implicitHeight + 24
+                            radius: Appearance.rounding.normal
+                            color: Afk.signing?.error ? Appearance.colors.colErrorContainer : Appearance.colors.colSecondaryContainer
+                            ColumnLayout {
+                                id: waitColumn
+                                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 12 }
+                                spacing: 8
+                                RowLayout {
+                                    spacing: 10
+                                    MaterialLoadingIndicator {
+                                        visible: !Afk.signing?.error
+                                        loading: visible
+                                        implicitSize: 22
+                                    }
+                                    MaterialSymbol {
+                                        visible: !!Afk.signing?.error
+                                        text: "error"
+                                        iconSize: Appearance.font.pixelSize.larger
+                                        color: Appearance.colors.colOnErrorContainer
+                                    }
+                                    StyledText {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.Wrap
+                                        font.pixelSize: Appearance.font.pixelSize.small
+                                        color: Afk.signing?.error ? Appearance.colors.colOnErrorContainer : Appearance.colors.colOnSecondaryContainer
+                                        text: Afk.signing?.error ? Afk.signing.error
+                                            : !Afk.signing?.url ? Translation.tr("Opening %1…").arg(Afk.signing?.name ?? "")
+                                            : Afk.signing?.code ? Translation.tr("Enter this code on the %1 page in the browser").arg(Afk.signing?.name ?? "")
+                                            : Translation.tr("Finish signing in to %1 in the browser").arg(Afk.signing?.name ?? "")
+                                    }
+                                }
+                                RowLayout {
+                                    visible: !!Afk.signing?.code
+                                    spacing: 8
+                                    StyledText {
+                                        text: Afk.signing?.code ?? ""
+                                        font.family: Appearance.font.family.monospace
+                                        font.pixelSize: Appearance.font.pixelSize.huge
+                                        font.letterSpacing: 2
+                                        color: Appearance.colors.colOnSecondaryContainer
+                                    }
+                                    RippleButton {
+                                        implicitWidth: 30
+                                        implicitHeight: 30
+                                        buttonRadius: Appearance.rounding.full
+                                        onClicked: Quickshell.clipboardText = Afk.signing?.code ?? ""
+                                        contentItem: MaterialSymbol { anchors.centerIn: parent; text: "content_copy"; iconSize: Appearance.font.pixelSize.normal; color: Appearance.colors.colOnSecondaryContainer }
+                                    }
+                                }
+                                RowLayout {
+                                    spacing: 6
+                                    DialogButton {
+                                        visible: !!Afk.signing?.url && !Afk.signing?.error
+                                        buttonText: Translation.tr("Open the page again")
+                                        onClicked: Qt.openUrlExternally(Afk.signing.url)
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                    DialogButton {
+                                        buttonText: Afk.signing?.error ? Translation.tr("Close") : Translation.tr("Cancel")
+                                        onClicked: Afk.cancelSignIn()
+                                    }
+                                }
+                            }
+                        }
+                        // an API key
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            visible: signin.keyFor !== ""
+                            spacing: 6
+                            StyledText {
+                                Layout.leftMargin: 4
+                                text: signin.keyError || Translation.tr("The %1 key, kept in ~/.afk/auth.json").arg(signin.keyName)
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                color: signin.keyError ? Appearance.colors.colError : Appearance.colMetadataText
+                            }
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 40
+                                radius: Appearance.rounding.full
+                                color: Appearance.colors.colLayer2
+                                RowLayout {
+                                    anchors { fill: parent; leftMargin: 12; rightMargin: 4 }
+                                    spacing: 8
+                                    MaterialSymbol { text: "key"; iconSize: Appearance.font.pixelSize.larger; color: Appearance.colMetadataText }
+                                    StyledTextInput {
+                                        id: keyInput
+                                        Layout.fillWidth: true
+                                        clip: true
+                                        echoMode: TextInput.Password
+                                        color: Appearance.colors.colOnLayer2
+                                        font.pixelSize: Appearance.font.pixelSize.small
+                                        onVisibleChanged: if (visible) { text = ""; forceActiveFocus() }
+                                        Keys.onReturnPressed: keyButton.clicked()
+                                        Keys.onEscapePressed: signin.keyFor = ""
+                                        StyledText {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            visible: !keyInput.text
+                                            text: Translation.tr("Paste the key")
+                                            font.pixelSize: Appearance.font.pixelSize.small
+                                            color: Appearance.colMetadataText
+                                        }
+                                    }
+                                    RippleButton {
+                                        id: keyButton
+                                        implicitWidth: 32
+                                        implicitHeight: 32
+                                        buttonRadius: Appearance.rounding.full
+                                        enabled: keyInput.text.trim() !== ""
+                                        colBackground: enabled ? Appearance.colors.colPrimary : "transparent"
+                                        colBackgroundHover: Appearance.colors.colPrimaryHover
+                                        onClicked: Afk.setKey(signin.keyFor, keyInput.text, err => {
+                                            if (err) signin.keyError = err
+                                            else {
+                                                signin.keyFor = ""
+                                                root.closeSheet()
+                                            }
+                                        })
+                                        contentItem: MaterialSymbol {
+                                            anchors.centerIn: parent
+                                            text: "arrow_upward"
+                                            iconSize: Appearance.font.pixelSize.larger
+                                            color: keyButton.enabled ? Appearance.colors.colOnPrimary : Appearance.colMetadataText
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // ── What would go wrong silently ────────────────────────────────
@@ -737,7 +980,7 @@ Item {
                         implicitHeight: 28
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.sheet = "models"
+                        onClicked: root.sheet = Afk.signedOut ? "signin" : "models"
                         Rectangle {
                             anchors.fill: parent
                             radius: Appearance.rounding.small
@@ -762,7 +1005,7 @@ Item {
                             StyledText {
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
-                                text: Afk.modelName || Translation.tr("No model")
+                                text: Afk.signedOut ? Translation.tr("Sign in") : Afk.modelName || Translation.tr("Choose a model")
                                 font.pixelSize: Appearance.font.pixelSize.smaller
                                 color: Appearance.colors.colOnLayer2
                             }

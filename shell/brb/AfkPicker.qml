@@ -11,7 +11,7 @@ import Quickshell
 
 /**
  * A sheet over the conversation with a list to choose from: sessions, models.
- * rows: { id, title, hint, icon | logo, section, active, busy, fresh }
+ * rows: { id, title, hint, icon | mark (a logo in the row) | logo (in the section), section, active, busy, fresh }
  */
 Rectangle {
     id: root
@@ -199,8 +199,13 @@ Rectangle {
                             spacing: 10
                             readonly property color ink: button.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
 
+                            Logo {
+                                visible: (row.modelData.mark ?? "") !== ""
+                                source: row.modelData.mark ?? ""
+                                tint: parent.ink
+                            }
                             Item {
-                                visible: (row.modelData.icon ?? "") !== "" || (row.modelData.busy ?? false)
+                                visible: (row.modelData.mark ?? "") === "" && ((row.modelData.icon ?? "") !== "" || (row.modelData.busy ?? false))
                                 implicitWidth: 20
                                 implicitHeight: 20
                                 MaterialLoadingIndicator {

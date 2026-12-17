@@ -26,6 +26,10 @@ Singleton {
     property var config: ({})
     property var sessions: []
     property var providers: []          // catalog.models: the ones signed in to
+    property bool providersKnown: false // the first answer came
+    readonly property bool signedOut: root.online && root.providersKnown && root.providers.length === 0
+    property var accounts: []           // auth.list: subscriptions and API providers
+    property var signing: null          // { provider, name, url, code, error }: a sign-in in the browser
     property var limits: []             // usage
     property bool limitsLoading: false
 
@@ -301,6 +305,7 @@ Singleton {
             if (m.params.session === root._want) root._early.push(m.params.event)
             else if (m.params.session === root.sid && !root._want) root._apply(m.params.event)
         } else if (m.method === "session.changed") root._changed(m.params)
+        else if (m.method === "auth.oauth.done") root._signedIn(m.params)
     }
 
     function _say(message: string): void {
@@ -373,9 +378,54 @@ Singleton {
         root._refreshModels()
         if (root.sid) root._attach(root.sid)
     }
-    function _refreshModels(): void {
-        root.call("catalog.models", null, res => root.providers = (res ?? []).filter(p => p.models?.length))
+    function _refreshModels(fresh): void {
+        root.call("catalog.models", null, res => {
+            root.providers = (res ?? []).filter(p => p.models?.length)
+            root.providersKnown = true
+            // just signed in, and the first time: a model to start with, the first one listed
+            const ok = root.modelInfo(root.config.Model ?? "")
+            if (fresh && !ok && root.providers.length) root.setModel(`${root.providers[0].id}/${root.providers[0].models[0].id}`)
+        })
     }
+
+    // ─── signing in ─────────────────────────────────────────────────────
+    function refreshAccounts(): void {
+        root.call("auth.list", null, res => root.accounts = res ?? [])
+    }
+    // A subscription: the browser opens, afkd waits for it and says when it is done.
+    function signIn(id: string, name: string): void {
+        root.signing = { provider: id, name: name, url: "", code: "", error: "" }
+        root.call("auth.oauth.start", { provider: id }, res => {
+            if (root.signing?.provider !== id) return
+            root.signing = Object.assign({}, root.signing, { url: res?.url ?? "", code: res?.code ?? "" })
+            if (res?.url) Qt.openUrlExternally(res.url)
+        }, err => {
+            if (root.signing?.provider === id) root.signing = Object.assign({}, root.signing, { error: err })
+        })
+    }
+    function cancelSignIn(): void {
+        if (root.signing && !root.signing.error) root.call("auth.oauth.cancel", { provider: root.signing.provider }, null, () => {})
+        root.signing = null
+    }
+    function setKey(provider: string, key: string, done): void {
+        root.call("auth.set", { provider: provider, key: key }, () => {
+            root._refreshModels(true)
+            root.refreshAccounts()
+            if (done) done("")
+        }, err => { if (done) done(err) })
+    }
+    function _signedIn(params): void {
+        if (root.signing?.provider !== params.provider) return
+        if (params.error) {
+            root.signing = Object.assign({}, root.signing, { error: params.error })
+            return
+        }
+        root.signing = null
+        root._refreshModels(true)
+        root.refreshAccounts()
+        root.signedIn()
+    }
+    signal signedIn()
 
     function _changed(session): void {
         const before = root.sessions.find(s => s.id === session.id)
