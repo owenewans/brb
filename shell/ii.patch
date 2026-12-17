@@ -398,6 +398,60 @@ index fb20234..4fdae4f 100644
                      contentWidth: codeTextArea.width - 1
                      // contentHeight: codeTextArea.contentHeight
                      clip: true
+diff --git a/families/ii/sidebarRight/QuickSliders.qml b/families/ii/sidebarRight/QuickSliders.qml
+index 5a2d0cd..179e063 100644
+--- a/families/ii/sidebarRight/QuickSliders.qml
++++ b/families/ii/sidebarRight/QuickSliders.qml
+@@ -21,7 +21,8 @@ Rectangle {
+         running: root.visible
+         onTriggered: root.brightnessMonitor?.refresh()
+     }
+-    readonly property bool hasBrightnessMonitor: !!root.brightnessMonitor
++    // a screen whose brightness nothing can change (a desktop monitor without DDC, a VM) gets no slider
++    readonly property bool hasBrightnessMonitor: !!root.brightnessMonitor && (root.brightnessMonitor.isDdc || Brightness.backlightDevice !== "")
+     readonly property bool brightnessEnabled: Config.options?.material?.sidebar?.quickSliders?.showBrightness ?? true
+     readonly property real brightnessValue: Number.isFinite(root.brightnessMonitor?.brightness) ? root.brightnessMonitor.brightness : 0
+     property real volumeValue: 0.0
+diff --git a/families/ii/sidebarRight/SidebarProfileHeader.qml b/families/ii/sidebarRight/SidebarProfileHeader.qml
+index bbc72c9..66eec2b 100644
+--- a/families/ii/sidebarRight/SidebarProfileHeader.qml
++++ b/families/ii/sidebarRight/SidebarProfileHeader.qml
+@@ -168,8 +168,9 @@ Item {
+     readonly property string _displayName: SystemInfo.displayName || SystemInfo.username || "user"
+     readonly property string _accountIdentity: {
+         const user = SystemInfo.username || "user"
+-        const distro = (SystemInfo.distroId ?? "").trim()
+-        return (distro.length > 0 && distro !== "unknown") ? `${user}@${distro}` : user
++        // the machine's name, as a terminal would say it
++        const host = (SystemInfo.hostname ?? "").trim()
++        return host.length > 0 ? `${user}@${host}` : user
+     }
+ 
+     implicitHeight: card.implicitHeight
+diff --git a/families/ii/sidebarRight/notifications/NotificationList.qml b/families/ii/sidebarRight/notifications/NotificationList.qml
+index ba5a634..103e598 100644
+--- a/families/ii/sidebarRight/notifications/NotificationList.qml
++++ b/families/ii/sidebarRight/notifications/NotificationList.qml
+@@ -107,15 +107,18 @@ Item {
+                 Notifications.silent = !Notifications.silent;
+             }
+         }
++        // empty: "All caught up" above says it already
++        Item { Layout.fillWidth: true; visible: Notifications.list.length === 0 }
+         NotificationStatusButton {
+             enabled: false
++            visible: Notifications.list.length > 0
+             Layout.fillWidth: true
+             buttonText: Notifications.list.length === 1 ? Translation.tr("1 notification") : Translation.tr("%1 notifications").arg(Notifications.list.length)
+         }
+         NotificationStatusButton {
+             Layout.fillWidth: false
+             buttonIcon: "delete_sweep"
+-            enabled: listview.count > 0
++            visible: listview.count > 0
+             onClicked: () => {
+                 Notifications.discardAllNotifications()
+             }
 diff --git a/families/ii/sidebarRight/quickToggles/AndroidQuickPanel.qml b/families/ii/sidebarRight/quickToggles/AndroidQuickPanel.qml
 index 3907f44..cf9ceef 100644
 --- a/families/ii/sidebarRight/quickToggles/AndroidQuickPanel.qml
