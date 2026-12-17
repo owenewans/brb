@@ -421,6 +421,69 @@ index af3d64e..994539e 100644
                          implicitSize: Appearance.font.pixelSize.larger
                          source: AppSearch.getIconSource(root.text)
                      }
+diff --git a/modules/shared/wallpaperSelector/WallpaperSelectorContent.qml b/modules/shared/wallpaperSelector/WallpaperSelectorContent.qml
+index 2c0bd71..3ad1c0e 100644
+--- a/modules/shared/wallpaperSelector/WallpaperSelectorContent.qml
++++ b/modules/shared/wallpaperSelector/WallpaperSelectorContent.qml
+@@ -389,13 +389,12 @@ MouseArea {
+                         implicitWidth: root.editorial ? 176 : 168
+                         clip: true
+                         model: [
+-                            { icon: "home", name: "Home", path: Directories.home }, 
+-                            { icon: "docs", name: "Documents", path: Directories.documents }, 
+-                            { icon: "download", name: "Downloads", path: Directories.downloads }, 
+-                            { icon: "image", name: "Pictures", path: Directories.pictures }, 
+-                            { icon: "movie", name: "Videos", path: Directories.videos }, 
+-                            { icon: "", name: "---", path: "INTENTIONALLY_INVALID_DIR" }, 
+-                            { icon: "wallpaper", name: "Wallpapers", path: `${Directories.pictures}/Wallpapers` }, 
++                            // brb: the wallpapers first, then the folders a picture could be in
++                            { icon: "wallpaper", name: Translation.tr("Wallpapers"), path: `${Directories.pictures}/Wallpapers` },
++                            { icon: "", name: Translation.tr("Folders") },
++                            { icon: "image", name: Translation.tr("Pictures"), path: Directories.pictures },
++                            { icon: "download", name: Translation.tr("Downloads"), path: Directories.downloads },
++                            { icon: "home", name: Translation.tr("Home"), path: Directories.home },
+                             ...((Config.options?.policies?.weeb ?? 0) === 1 ? [{ icon: "favorite", name: "Homework", path: `${Directories.pictures}/homework` }] : []),
+                             ...root.onlineSources
+                         ]
+@@ -403,7 +402,7 @@ MouseArea {
+                             id: quickDirButton
+                             required property var modelData
+                             // "Online" and "Live" name the sources under them: words, not a dead button.
+-                            readonly property bool heading: modelData.icon.length === 0 && modelData.name !== "---"
++                            readonly property bool heading: modelData.icon.length === 0
+                             anchors {
+                                 left: parent.left
+                                 right: parent.right
+@@ -626,8 +625,27 @@ MouseArea {
+                         }
+ 
+                         model: Wallpapers.folderModelReady ? Wallpapers.folderModel : null
+-                        onModelChanged: currentIndex = 0
+-                        onCountChanged: currentIndex = count > 0 ? Math.min(currentIndex, count - 1) : 0
++                        // brb: the cursor starts on the wallpaper you have, not on the first file
++                        function focusCurrent() {
++                            if (!grid.model || grid.model.count <= 0)
++                                return false
++                            for (let i = 0; i < grid.model.count; i++) {
++                                if (Wallpapers.isCurrentWallpaperPath(grid.model.get(i, "filePath"), root.currentSelectionTarget, root.selectedMonitor)) {
++                                    currentIndex = i
++                                    positionViewAtIndex(i, GridView.Contain)
++                                    return true
++                                }
++                            }
++                            return false
++                        }
++                        onModelChanged: {
++                            currentIndex = 0
++                            Qt.callLater(focusCurrent)
++                        }
++                        onCountChanged: {
++                            currentIndex = count > 0 ? Math.min(currentIndex, count - 1) : 0
++                            Qt.callLater(focusCurrent)
++                        }
+                         delegate: WallpaperDirectoryItem {
+                             required property int index
+                             required property string filePath
 diff --git a/modules/shared/workspaceStrip/WorkspaceStripCard.qml b/modules/shared/workspaceStrip/WorkspaceStripCard.qml
 index 3b5b5e6..e91979d 100644
 --- a/modules/shared/workspaceStrip/WorkspaceStripCard.qml
