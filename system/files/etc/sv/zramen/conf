@@ -1,0 +1,4 @@
+export ZRAM_COMP_ALGORITHM=zstd
+export ZRAM_SIZE=50
+export ZRAM_MAX_SIZE=16384
+export ZRAMEN_QUIET=1

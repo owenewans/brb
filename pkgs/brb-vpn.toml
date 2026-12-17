@@ -1,0 +1,15 @@
+name = "brb-vpn"
+version = "1.0"
+rev = 1
+desc = "the vpn of the bar: subscriptions and links, the fastest server or the one you pick, sing-box with the original hysteria client"
+home = "https://github.com/owenewans/brb"
+# the source is vpn/ in this repo; /etc/sv/brb-vpn (system/files) runs it
+
+deps = ["sing-box", "hysteria"]
+needs = ["go"]
+
+build = '''
+cd "${PKG%/pkgs/*}/vpn"
+export GOFLAGS='-mod=vendor -trimpath' CGO_ENABLED=0
+go build -ldflags '-s -w' -o "$DESTDIR/usr/bin/brb-vpn" .
+'''

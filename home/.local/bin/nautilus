@@ -1,0 +1,9 @@
+#!/bin/sh
+# The shell runs `nautilus -q` whenever the colours change, which closes every open folder and
+# cancels running copies. With windows open the quit is ignored; new colours come with the next start.
+if [ "$*" = -q ]; then
+	open=$(gdbus call --session --timeout 1 --dest org.gnome.Nautilus --object-path /org/freedesktop/FileManager1 \
+		--method org.freedesktop.DBus.Properties.Get org.freedesktop.FileManager1 OpenWindowsWithLocations 2>/dev/null)
+	case $open in *://*) exit 0 ;; esac
+fi
+exec /usr/bin/nautilus "$@"

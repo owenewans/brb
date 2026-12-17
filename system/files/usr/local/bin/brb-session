@@ -1,0 +1,14 @@
+#!/bin/sh
+# the session: greetd starts it, and niri runs in it
+export XDG_CURRENT_DESKTOP=niri XDG_SESSION_DESKTOP=niri XDG_SESSION_TYPE=wayland DESKTOP_SESSION=niri
+
+log=$HOME/.local/state/niri.log
+mkdir -p "${log%/*}"
+[ ! -e "$log" ] || mv -f "$log" "$log.old"
+
+# turnstile started the bus, and your services use it too. if it is missing, start our own
+if [ -S "$XDG_RUNTIME_DIR/bus" ]; then
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+    exec niri --session >"$log" 2>&1
+fi
+exec dbus-run-session -- niri --session >"$log" 2>&1

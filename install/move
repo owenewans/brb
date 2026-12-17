@@ -1,0 +1,3 @@
+# what moves to a new place: from, then to. paths are relative to ~
+.local/share/rice/firefox-profile	.mozilla/firefox/brb
+.config/dms/plugins/Hysteria2/data	.config/hysteria

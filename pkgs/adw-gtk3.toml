@@ -1,0 +1,13 @@
+name = "adw-gtk3"
+version = "6.5"
+rev = 1
+desc = "gtk3 in the libadwaita style, so older programs fit in"
+home = "https://github.com/lassekongo83/adw-gtk3"
+repo = "lassekongo83/adw-gtk3"
+
+src = [{ url = "https://github.com/lassekongo83/adw-gtk3/releases/download/v{version}/adw-gtk3v{version}.tar.xz", sha256 = "a81780fadfc432be0fc3d89c4ebb41aa28e4f032d42c36f9789c57dd10cfa41c" }]
+
+build = '''
+mkdir -p "$DESTDIR/usr/share/themes"
+cp -a adw-gtk3 adw-gtk3-dark "$DESTDIR/usr/share/themes/"
+'''

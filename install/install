@@ -1,0 +1,13 @@
+#!/bin/sh
+# Start here, on the live system:  sh /mnt/DISK/brb/kit/install
+# The kit's own copy of this file sits at kit/install, so both places work.
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+case $here in
+*/repo/install) kit=$(cd "$here/../.." && pwd) ;;
+*) kit=$here ;;
+esac
+# from /tmp: exfat and ntfs disks may not keep the program runnable
+cp "$kit/tools/brb" /tmp/brb-install
+chmod +x /tmp/brb-install
+exec /tmp/brb-install install "$kit" "$@"

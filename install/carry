@@ -1,0 +1,7 @@
+# programs from the aur that void does not have. they are self-contained and
+# move as they are, into /opt and /usr/local
+claude-code
+obsidian-bin
+throne-bin
+antigravity
+bun-bin

@@ -1,0 +1,16 @@
+name = "sing-box"
+version = "1.14.9"
+rev = 1
+desc = "the tunnel of brb-vpn: it takes the machine's traffic and sends it to the chosen server"
+home = "https://sing-box.sagernet.org"
+repo = "SagerNet/sing-box"
+
+src = [{ url = "https://github.com/SagerNet/sing-box/releases/download/v{version}/sing-box-{version}-linux-amd64.tar.gz", sha256 = "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33" }]
+
+deps = ["glibc"]
+
+build = '''
+cd sing-box-*/
+install -Dm755 sing-box "$DESTDIR/usr/bin/sing-box"
+install -Dm644 LICENSE "$DESTDIR/usr/share/licenses/sing-box/LICENSE"
+'''

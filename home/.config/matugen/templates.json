@@ -1,0 +1,74 @@
+{
+  "templates": [
+    {
+      "name": "kde_colors",
+      "input": "kde/color.txt",
+      "output": "~/.local/state/quickshell/user/generated/color.txt"
+    },
+    {
+      "name": "wallpaper",
+      "input": "wallpaper.txt",
+      "output": "~/.local/state/quickshell/user/generated/wallpaper/path.txt"
+    },
+    {
+      "name": "firefox_materialfox",
+      "input": "firefox/materialfox.css",
+      "output": "~/.local/state/quickshell/user/generated/firefox-materialfox.css"
+    },
+    {
+      "name": "steam_millennium_material",
+      "input": "steam/millennium-material.css",
+      "output": "~/.local/state/quickshell/user/generated/steam-millennium-material.css"
+    },
+    {
+      "name": "brb_obs",
+      "input": "brb/obs.ovt",
+      "output": "~/.config/obs-studio/themes/Yami_brb.ovt"
+    },
+    {
+      "name": "brb_prism",
+      "input": "brb/prism.json",
+      "output": "~/.local/share/PrismLauncher/themes/brb/theme.json"
+    },
+    {
+      "name": "brb_prism_css",
+      "input": "brb/prism.css",
+      "output": "~/.local/share/PrismLauncher/themes/brb/themeStyle.css"
+    },
+    {
+      "name": "brb_vesktop",
+      "input": "brb/vesktop.css",
+      "output": "~/.config/vesktop/themes/brb.theme.css"
+    },
+    {
+      "name": "brb_freshgram",
+      "input": "brb/freshgram.colors",
+      "output": "~/.local/share/brb/freshgram.tdesktop-palette"
+    },
+    {
+      "name": "brb_firefox_content",
+      "input": "brb/firefox-content.css",
+      "output": "~/.mozilla/firefox/brb/chrome/userContent.css"
+    },
+    {
+      "name": "brb_firefox_chrome",
+      "input": "brb/firefox-chrome.css",
+      "output": "~/.mozilla/firefox/brb/chrome/userChrome.css"
+    },
+    {
+      "name": "brb_afk",
+      "input": "brb/afk.json",
+      "output": "~/.afk/theme.json"
+    },
+    {
+      "name": "brb_mpv",
+      "input": "brb/mpv.conf",
+      "output": "~/.config/mpv/colors.conf"
+    },
+    {
+      "name": "brb_starship",
+      "input": "brb/starship.toml",
+      "output": "~/.config/starship/brb.toml"
+    }
+  ]
+}

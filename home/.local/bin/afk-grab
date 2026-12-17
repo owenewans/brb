@@ -1,0 +1,57 @@
+#!/bin/sh
+# afk-grab         ask afk about the text selected with the mouse
+# afk-grab shot    ask about a piece of the screen
+# afk-grab stdin   ask about what comes in (kitty sends a command's output)
+#
+# Finds out where the question comes from and hands it to the afk panel.
+set -eu
+mode=${1:-text}
+run=${XDG_RUNTIME_DIR:?}/afk-grab
+mkdir -p "$run"
+chmod 700 "$run"
+
+kind=text dir=$HOME file=
+: >"$run/text"
+win=$(niri msg --json focused-window 2>/dev/null || echo null)
+field() { printf '%s' "$win" | jq -r ".$1 // \"\" | tostring | gsub(\"[\n\t]\"; \" \")"; }
+app=$(field app_id) title=$(field title) pid=$(field pid)
+
+# In a terminal the project is the folder of its shell, if there is just one.
+case $app in
+kitty | foot | footclient)
+    kind=term
+    kids=$(pgrep -P "${pid:-0}" -x 'fish|bash|zsh|sh' || :)
+    if [ "$(printf '%s\n' "$kids" | grep -c .)" = 1 ]; then
+        dir=$(readlink "/proc/$kids/cwd" || echo "$HOME")
+    fi
+    ;;
+esac
+
+case $mode in
+text) timeout 2 wl-paste --primary --no-newline --type text 2>/dev/null | head -c 60000 >"$run/text" || : ;;
+stdin)
+    tail -c 60000 >"$run/text" # the end of a long output is where the error is
+    kind=term
+    [ "$PWD" = / ] || dir=$PWD
+    ;;
+shot)
+    area=$(slurp -d -b 00000088 -c ffffffff -w 2) || exit 0
+    kind=shot
+    file=$run/shot-$(date +%s).png
+    find "$run" -name 'shot-*.png' -mmin +60 -delete
+    grim -g "$area" "$file"
+    ;;
+*)
+    echo "afk-grab: unknown mode $mode" >&2
+    exit 2
+    ;;
+esac
+
+[ -s "$run/text" ] || [ -n "$file" ] || exec inir afk toggle
+
+jq -n --arg kind "$kind" --arg app "$app" --arg title "$title" --arg dir "$dir" --arg file "$file" \
+    --rawfile text "$run/text" \
+    '{kind: $kind, app: $app, title: $title, dir: $dir, text: $text} + (if $file == "" then {} else {file: $file} end)' \
+    >"$run/ctx.new"
+mv "$run/ctx.new" "$run/ctx.json"
+exec inir afk grab "$run/ctx.json"

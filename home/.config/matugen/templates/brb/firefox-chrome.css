@@ -1,0 +1,81 @@
+/* Firefox in the colours and shapes of the desktop. Written again whenever the wallpaper changes. */
+:root {
+  --m-bg: {{colors.app_window_bg.default.hex}}; --m-box: {{colors.surface_container.default.hex}}; --m-high: {{colors.surface_container_high.default.hex}}; --m-top: {{colors.surface_container_highest.default.hex}}; --m-line: {{colors.outline_variant.default.hex}};
+  --m-fg: {{colors.on_surface.default.hex}}; --m-dim: {{colors.on_surface_variant.default.hex}}; --m-pri: {{colors.primary.default.hex}}; --m-onpri: {{colors.on_primary.default.hex}}; --m-sel: {{colors.secondary_container.default.hex}}; --m-onsel: {{colors.on_secondary_container.default.hex}};
+
+  --tab-min-height: 32px !important;
+  --tab-border-radius: 16px !important;
+  --toolbarbutton-border-radius: 16px !important;
+  --urlbar-min-height: 34px !important;
+  --arrowpanel-background: var(--m-high) !important;
+  --arrowpanel-color: var(--m-fg) !important;
+  --arrowpanel-border-color: transparent !important;
+  --arrowpanel-border-radius: 18px !important;
+  --panel-background: var(--m-high) !important;
+  --panel-color: var(--m-fg) !important;
+  --panel-border-color: transparent !important;
+  --panel-border-radius: 18px !important;
+  --panel-separator-color: var(--m-line) !important;
+  --focus-outline-color: var(--m-pri) !important;
+  --color-accent-primary: var(--m-pri) !important;
+  --toolbarbutton-icon-fill-attention: var(--m-pri) !important;
+  --link-color: var(--m-pri) !important;
+  --sidebar-background-color: var(--m-bg) !important;
+  --sidebar-text-color: var(--m-fg) !important;
+  --toolbox-bgcolor: var(--m-bg) !important;
+  --toolbox-bgcolor-inactive: var(--m-bg) !important;
+  --toolbox-background-color: var(--m-bg) !important;
+  --toolbox-textcolor: var(--m-fg) !important;
+  --toolbar-bgcolor: var(--m-bg) !important;
+  --toolbar-background-color: var(--m-bg) !important;
+  --toolbar-color: var(--m-fg) !important;
+  --lwt-accent-color: var(--m-bg) !important;
+  --chrome-content-separator-color: transparent !important;
+  --tab-selected-bgcolor: var(--m-sel) !important;
+  --tab-selected-textcolor: var(--m-onsel) !important;
+  --toolbar-field-background-color: var(--m-box) !important;
+  --toolbar-field-color: var(--m-fg) !important;
+  --toolbar-field-focus-background-color: var(--m-high) !important;
+  --toolbar-field-focus-color: var(--m-fg) !important;
+  --urlbar-box-bgcolor: var(--m-high) !important;
+}
+
+#navigator-toolbox, #nav-bar, #PersonalToolbar, #TabsToolbar, #sidebar-main, #sidebar-box, #browser, #tabbrowser-tabbox {
+  background: var(--m-bg) !important; color: var(--m-fg) !important; border: none !important; box-shadow: none !important;
+}
+
+/* The window manager closes windows. */
+.titlebar-buttonbox-container, .titlebar-spacer { display: none !important; }
+
+/* Tabs are pills; the one in front is filled. */
+#TabsToolbar { padding: 4px 6px 0 !important; }
+.tab-background { border-radius: 16px !important; box-shadow: none !important; outline: none !important; margin-block: 2px !important; }
+.tab-background[selected], .tab-background:is([selected], [multiselected]) { background: var(--m-sel) !important; }
+.tabbrowser-tab:hover .tab-background:not([selected]) { background: var(--m-box) !important; }
+.tabbrowser-tab:not([selected]) .tab-label { color: var(--m-dim) !important; }
+.tabbrowser-tab:not([selected], :hover) .tab-close-button { display: none !important; }
+.tab-close-button { border-radius: 50% !important; }
+#tabbrowser-tabs { border-inline-start: none !important; }
+
+/* The address field is a search bar of the shell: filled, round, no outline. */
+#urlbar-background, .urlbar-background { background: var(--m-box) !important; border: none !important; outline: none !important; border-radius: 17px !important; box-shadow: none !important; }
+#urlbar[focused] .urlbar-background, #urlbar[open] .urlbar-background { background: var(--m-high) !important; }
+#urlbar[open] .urlbar-background { border-radius: 20px !important; box-shadow: 0 8px 24px rgba(0, 0, 0, .4) !important; }
+.urlbarView-row-inner { border-radius: 14px !important; }
+.urlbarView-row[selected] > .urlbarView-row-inner { background: var(--m-sel) !important; color: var(--m-onsel) !important; }
+.urlbarView-row:hover:not([selected]) > .urlbarView-row-inner { background: var(--m-top) !important; }
+.urlbarView-url { color: var(--m-dim) !important; }
+.searchmode-switcher, #urlbar-searchmode-switcher { border-radius: 14px !important; background: transparent !important; }
+
+menupopup { --panel-padding: 6px !important; }
+menupopup > menuitem, menupopup > menu { border-radius: 10px !important; padding-block: 6px !important; }
+menupopup > :is(menuitem, menu)[_moz-menuactive] { background: var(--m-sel) !important; color: var(--m-onsel) !important; }
+.subviewbutton { border-radius: 10px !important; }
+.subviewbutton:hover { background: var(--m-top) !important; }
+
+#statuspanel-label { background: var(--m-high) !important; color: var(--m-dim) !important; border: none !important; border-radius: 0 12px 0 0 !important; padding: 4px 12px !important; }
+findbar { background: var(--m-bg) !important; color: var(--m-fg) !important; border: none !important; }
+.findbar-textbox { background: var(--m-box) !important; border: none !important; border-radius: 14px !important; padding: 4px 12px !important; }
+
+/* A page that has not loaded yet is dark too. */
+#tabbrowser-tabpanels, #appcontent, browser[type] { background-color: var(--m-bg) !important; --tabpanel-background-color: var(--m-bg) !important; }

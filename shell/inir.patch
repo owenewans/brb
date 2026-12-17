@@ -1,0 +1,575 @@
+diff --git a/modules/common/ConfigOptions.qml b/modules/common/ConfigOptions.qml
+index 18ae370..0c7fbd5 100644
+--- a/modules/common/ConfigOptions.qml
++++ b/modules/common/ConfigOptions.qml
+@@ -145,6 +145,8 @@ JsonAdapter {
+     }
+ 
+     property JsonObject appearance: JsonObject {
++        property bool tintAppIcons: true // brb: app icons take the scheme colour
++        property int tintAppIconsStrength: 100 // brb: %, 0 = original colours
+         property string theme: "auto" // Theme preset ID: "auto" for wallpaper-based, or preset name like "gruvbox-dark", "catppuccin-mocha", "custom", etc.
+         property bool colorInvert: false // Rotate all m3 colors 180° (complementary palette). Shell-only, does not affect external apps.
+         property list<string> recentThemes: []  // Last 4 used themes
+diff --git a/modules/common/widgets/AppTintEffect.qml b/modules/common/widgets/AppTintEffect.qml
+new file mode 100644
+index 0000000..bfa3b9b
+--- /dev/null
++++ b/modules/common/widgets/AppTintEffect.qml
+@@ -0,0 +1,17 @@
++import QtQuick
++import QtQuick.Effects
++import qs.modules.common
++
++/**
++ * brb: app icons take the colour of the scheme, everywhere they show up in the shell.
++ * The icon keeps its light and shade; its hue and colourfulness come from the scheme's primary colour.
++ * No `saturation: -1` here: MultiEffect desaturates after it colourizes, which would leave the icon grey.
++ * Colourizing already drops the icon's own colours: at full strength only its grey value times the colour is left.
++ * Use: `layer.enabled: Config.options.appearance.tintAppIcons`, `layer.effect: AppTintEffect {}`.
++ */
++MultiEffect {
++    autoPaddingEnabled: false
++    colorization: Math.max(0, Math.min(1, (Config.options?.appearance?.tintAppIconsStrength ?? 100) / 100))
++    colorizationColor: Appearance.colors.colPrimary
++    brightness: 0.04
++}
+diff --git a/modules/common/widgets/NotificationAppIcon.qml b/modules/common/widgets/NotificationAppIcon.qml
+index cdaf021..2d45945 100644
+--- a/modules/common/widgets/NotificationAppIcon.qml
++++ b/modules/common/widgets/NotificationAppIcon.qml
+@@ -1,4 +1,5 @@
+ import qs.modules.common
++import qs.modules.common.widgets
+ import qs.modules.common.functions
+ import Qt5Compat.GraphicalEffects
+ import QtQuick
+@@ -80,6 +81,8 @@ MaterialShape { // App icon
+             && root.effectiveAppIcon != ""
+         anchors.centerIn: parent
+         sourceComponent: IconImage {
++            layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++            layer.effect: AppTintEffect {}
+             id: appIconImage
+             implicitSize: root.appIconSize
+             asynchronous: true
+@@ -136,6 +139,8 @@ MaterialShape { // App icon
+                 anchors.bottom: parent.bottom
+                 anchors.right: parent.right
+                 sourceComponent: IconImage {
++                    layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                    layer.effect: AppTintEffect {}
+                     implicitSize: root.smallAppIconSize
+                     asynchronous: true
+                     source: Quickshell.iconPath(root.badgeAppIcon, "image-missing")
+diff --git a/modules/common/widgets/NotificationGroup.qml b/modules/common/widgets/NotificationGroup.qml
+index b6224d5..6f19777 100644
+--- a/modules/common/widgets/NotificationGroup.qml
++++ b/modules/common/widgets/NotificationGroup.qml
+@@ -178,12 +178,13 @@ MouseArea { // Notification group area
+         border.width: Appearance.regaliaEverywhere ? 0
+             : Appearance.zzzEverywhere ? 0
+             : Appearance.angelEverywhere ? Appearance.angel.cardBorderWidth
+-            : (Appearance.inirEverywhere || (Appearance.auroraEverywhere && popup)) ? 1 : 0
++            : (Appearance.inirEverywhere || popup) ? 1 : 0
+         border.color: Appearance.regaliaEverywhere ? "transparent"
+             : Appearance.zzzEverywhere ? Appearance.zzz.hairlineStrong
+             : Appearance.angelEverywhere ? Appearance.angel.colBorder
+             : Appearance.inirEverywhere ? Appearance.inir.colBorder
+-            : Appearance.auroraEverywhere ? Appearance.aurora.colTooltipBorder : "transparent"
++            : Appearance.auroraEverywhere ? Appearance.aurora.colTooltipBorder
++            : popup ? Appearance.colors.colLayer0Border : "transparent"
+         RegaliaPlate {
+             anchors.fill: parent
+             visible: Appearance.regaliaEverywhere
+diff --git a/modules/common/widgets/qmldir b/modules/common/widgets/qmldir
+index 6229abe..f9a74e5 100644
+--- a/modules/common/widgets/qmldir
++++ b/modules/common/widgets/qmldir
+@@ -182,3 +182,4 @@ SurfaceBlurRegion 1.0 SurfaceBlurRegion.qml
+ SurfaceBlurRegions 1.0 SurfaceBlurRegions.qml
+ CornerBlurRegion 1.0 CornerBlurRegion.qml
+ WallpaperContourMaterial 1.0 WallpaperContourMaterial.qml
++AppTintEffect 1.0 AppTintEffect.qml
+diff --git a/modules/shared/altSwitcher/AltSwitcher.qml b/modules/shared/altSwitcher/AltSwitcher.qml
+index 1f9f2e4..4cec03a 100644
+--- a/modules/shared/altSwitcher/AltSwitcher.qml
++++ b/modules/shared/altSwitcher/AltSwitcher.qml
+@@ -976,6 +976,8 @@ Scope {
+                             }
+                             
+                             IconImage {
++                                layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                                layer.effect: AppTintEffect {}
+                                 id: bigIconImage
+                                 anchors.centerIn: parent
+                                 anchors.verticalCenterOffset: -20
+@@ -1210,6 +1212,8 @@ Scope {
+                             }
+                             
+                             IconImage {
++                                layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                                layer.effect: AppTintEffect {}
+                                 id: compactIcon
+                                 anchors.centerIn: parent
+                                 width: 40
+@@ -1447,6 +1451,8 @@ Scope {
+                                     }
+ 
+                                     IconImage {
++                                        layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                                        layer.effect: AppTintEffect {}
+                                         Layout.alignment: Qt.AlignVCenter
+                                         width: 32
+                                         height: 32
+@@ -1689,6 +1695,8 @@ Scope {
+                                 height: listView.rowHeight * 0.6
+ 
+                                 IconImage {
++                                    layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                                    layer.effect: AppTintEffect {}
+                                     id: altSwitcherIcon
+                                     anchors.fill: parent
+                                     source: modelData.icon || ""
+diff --git a/modules/shared/cheatsheet/CheatsheetKeybinds.qml b/modules/shared/cheatsheet/CheatsheetKeybinds.qml
+index c6da06d..32a1d02 100644
+--- a/modules/shared/cheatsheet/CheatsheetKeybinds.qml
++++ b/modules/shared/cheatsheet/CheatsheetKeybinds.qml
+@@ -49,6 +49,13 @@ StyledFlickable {
+     // Category icon mapping
+     function categoryIcon(name) {
+         const icons = {
++            "afk": "dark_mode",
++            "Apps": "apps",
++            "Shell": "dashboard",
++            "Screen": "screenshot_region",
++            "Sound": "volume_up",
++            "Windows": "select_window",
++            "Session": "power_settings_new",
+             "System": "settings_power",
+             "ii Shell": "dashboard",
+             "Window Switcher": "swap_horiz",
+diff --git a/modules/shared/clipboard/ClipboardItem.qml b/modules/shared/clipboard/ClipboardItem.qml
+index 41ea95c..deb2b00 100644
+--- a/modules/shared/clipboard/ClipboardItem.qml
++++ b/modules/shared/clipboard/ClipboardItem.qml
+@@ -175,6 +175,8 @@ RippleButton {
+         Component {
+             id: iconImageComponent
+             IconImage {
++                layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                layer.effect: AppTintEffect {}
+                 source: Quickshell.iconPath(root.itemIcon, "image-missing")
+                 width: 35
+                 height: 35
+@@ -299,7 +301,7 @@ RippleButton {
+             id: clickAction
+             font.pixelSize: Appearance.font.pixelSize.normal
+             color: Appearance.zzzEverywhere ? Appearance.zzz.inkMuted
+-                : Appearance.inirEverywhere ? Appearance.inir.colOnSelection : Appearance.colors.colOnPrimaryContainer
++                : Appearance.inirEverywhere ? Appearance.inir.colOnSelection : Appearance.colors.colOnLayer3
+             Behavior on color {
+                 enabled: Appearance.animationsEnabled
+                 ColorAnimation { duration: Appearance.animation.elementMoveFast.duration; easing.type: Appearance.animation.elementMoveFast.type; easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve }
+@@ -357,6 +359,8 @@ RippleButton {
+                             anchors.centerIn: parent
+                             active: actionButton.materialIconName.length === 0 && actionButton.iconName.length > 0
+                             sourceComponent: IconImage {
++                                layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                                layer.effect: AppTintEffect {}
+                                 source: Quickshell.iconPath(actionButton.iconName)
+                                 implicitSize: 18
+                             }
+diff --git a/modules/shared/overview/OverviewAllAppsGrid.qml b/modules/shared/overview/OverviewAllAppsGrid.qml
+index 5abe93f..62b7f01 100644
+--- a/modules/shared/overview/OverviewAllAppsGrid.qml
++++ b/modules/shared/overview/OverviewAllAppsGrid.qml
+@@ -468,6 +468,8 @@ Item {
+             anchors.fill: parent
+ 
+             SmartAppIcon {
++                layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                layer.effect: AppTintEffect {}
+                 id: tileIcon
+                 anchors.horizontalCenter: parent.horizontalCenter
+                 anchors.top: parent.top
+diff --git a/modules/shared/overview/OverviewNiriWidget.qml b/modules/shared/overview/OverviewNiriWidget.qml
+index de60ea6..7a25d91 100644
+--- a/modules/shared/overview/OverviewNiriWidget.qml
++++ b/modules/shared/overview/OverviewNiriWidget.qml
+@@ -1237,6 +1237,8 @@ Item {
+                         // Icono de la app (fallback cuando no hay preview)
+                         Image {
+                             id: windowIcon
++                            layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                            layer.effect: AppTintEffect {}
+                             anchors.centerIn: parent
+                             width: {
+                                 var size = Math.min(parent.width, parent.height) * (windowPreview.visible || liveShot.streaming ? 0.25 : 0.35);
+@@ -1309,6 +1311,8 @@ Item {
+ 
+                                 Image {
+                                     visible: root.orbitWindowLabelIcons
++                                    layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                                    layer.effect: AppTintEffect {}
+                                     Layout.preferredWidth: visible ? 16 : 0
+                                     Layout.preferredHeight: visible ? 16 : 0
+                                     source: visible
+diff --git a/modules/shared/overview/SearchItem.qml b/modules/shared/overview/SearchItem.qml
+index d4dfb4a..a8f3155 100644
+--- a/modules/shared/overview/SearchItem.qml
++++ b/modules/shared/overview/SearchItem.qml
+@@ -298,6 +298,8 @@ RippleButton {
+         Component {
+             id: iconImageComponent
+             IconImage {
++                layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                layer.effect: AppTintEffect {}
+                 source: Quickshell.iconPath(root.itemIcon, "image-missing")
+                 width: 35
+                 height: 35
+@@ -483,6 +485,8 @@ RippleButton {
+                             anchors.centerIn: parent
+                             active: actionButton.materialIconName.length == 0 && actionButton.iconName && actionButton.iconName !== ""
+                             sourceComponent: IconImage {
++                                layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                                layer.effect: AppTintEffect {}
+                                 source: Quickshell.iconPath(actionButton.iconName)
+                                 implicitSize: 20
+                             }
+diff --git a/modules/shared/regionSelector/TargetRegion.qml b/modules/shared/regionSelector/TargetRegion.qml
+index af3d64e..994539e 100644
+--- a/modules/shared/regionSelector/TargetRegion.qml
++++ b/modules/shared/regionSelector/TargetRegion.qml
+@@ -71,6 +71,8 @@ Rectangle {
+                     active: root.showIcon
+                     visible: active
+                     sourceComponent: IconImage {
++                        layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                        layer.effect: AppTintEffect {}
+                         implicitSize: Appearance.font.pixelSize.larger
+                         source: AppSearch.getIconSource(root.text)
+                     }
+diff --git a/modules/shared/workspaceStrip/WorkspaceStripCard.qml b/modules/shared/workspaceStrip/WorkspaceStripCard.qml
+index 3b5b5e6..e91979d 100644
+--- a/modules/shared/workspaceStrip/WorkspaceStripCard.qml
++++ b/modules/shared/workspaceStrip/WorkspaceStripCard.qml
+@@ -216,6 +216,8 @@ Item {
+ 
+         // Icon fallback — honest empty state.
+         IconImage {
++            layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++            layer.effect: AppTintEffect {}
+             anchors.centerIn: parent
+             implicitSize: Math.round(Math.min(parent.width, parent.height) * 0.42)
+             source: card.showAppIcons && card.focusedAppId.length > 0
+@@ -330,6 +332,8 @@ Item {
+                 model: card.visibleAppIds
+ 
+                 IconImage {
++                    layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                    layer.effect: AppTintEffect {}
+                     required property string modelData
+                     implicitSize: 16
+                     source: AppSearch.getIconSource(modelData)
+diff --git a/modules/shared/workspaceStrip/WorkspaceStripDetail.qml b/modules/shared/workspaceStrip/WorkspaceStripDetail.qml
+index db4769f..d0f47b5 100644
+--- a/modules/shared/workspaceStrip/WorkspaceStripDetail.qml
++++ b/modules/shared/workspaceStrip/WorkspaceStripDetail.qml
+@@ -111,6 +111,8 @@ PanelSurface {
+             width: parent.width
+ 
+             IconImage {
++                layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                layer.effect: AppTintEffect {}
+                 id: appIcon
+                 anchors.verticalCenter: parent.verticalCenter
+                 implicitSize: 34
+@@ -439,6 +441,8 @@ PanelSurface {
+                                 }
+ 
+                                 IconImage {
++                                    layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                                    layer.effect: AppTintEffect {}
+                                     anchors.centerIn: parent
+                                     implicitSize: 22
+                                     source: detail.showAppIcons && row.winAppId.length > 0
+diff --git a/modules/shared/workspaceStrip/WorkspaceStripDragProxy.qml b/modules/shared/workspaceStrip/WorkspaceStripDragProxy.qml
+index 2b8c5bd..80c4f68 100644
+--- a/modules/shared/workspaceStrip/WorkspaceStripDragProxy.qml
++++ b/modules/shared/workspaceStrip/WorkspaceStripDragProxy.qml
+@@ -114,6 +114,8 @@ Item {
+             spacing: 8
+ 
+             IconImage {
++                layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                layer.effect: AppTintEffect {}
+                 anchors.verticalCenter: parent.verticalCenter
+                 implicitSize: 22
+                 source: proxy.appId.length > 0 ? AppSearch.getIconSource(proxy.appId) : ""
+@@ -155,6 +157,8 @@ Item {
+                 color: proxy.surfaceColor
+ 
+                 IconImage {
++                    layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                    layer.effect: AppTintEffect {}
+                     anchors.centerIn: parent
+                     implicitSize: 34
+                     source: proxy.appId.length > 0 ? AppSearch.getIconSource(proxy.appId) : ""
+@@ -179,6 +183,8 @@ Item {
+                     spacing: 7
+ 
+                     IconImage {
++                        layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                        layer.effect: AppTintEffect {}
+                         anchors.verticalCenter: parent.verticalCenter
+                         implicitSize: 18
+                         source: proxy.appId.length > 0 ? AppSearch.getIconSource(proxy.appId) : ""
+diff --git a/services/IconThemeService.qml b/services/IconThemeService.qml
+index 1c05b47..1b7bad7 100644
+--- a/services/IconThemeService.qml
++++ b/services/IconThemeService.qml
+@@ -225,8 +225,8 @@ Singleton {
+             onRead: line => variantProc.resolved = line.trim()
+         }
+         onExited: (exitCode, exitStatus) => {
+-            gsettingsSetProc.themeName = exitCode === 0 && variantProc.resolved.length > 0
+-                ? variantProc.resolved : variantProc.themeName
++            gsettingsSetProc.themeName = root._appTheme(exitCode === 0 && variantProc.resolved.length > 0
++                ? variantProc.resolved : variantProc.themeName)
+             gsettingsSetProc.skipRestart = variantProc.skipRestart
+             gsettingsSetProc.running = false
+             gsettingsSetProc.running = true
+@@ -394,4 +394,43 @@ Singleton {
+             }
+         }
+     }
++
++    // ── brb: apps get the icons in the scheme's colour (brb-tinted, made by `brb icons`);
++    // the shell keeps the plain ones (QS_ICON_THEME) and tints them itself, live.
++    readonly property bool _tint: Config.ready && (Config.options?.appearance?.tintAppIcons ?? true)
++        && (Config.options?.appearance?.iconTheme ?? "") === "brb"
++    readonly property string _tintKey: root._tint
++        ? `${Appearance.colors.colPrimary}|${Config.options?.appearance?.tintAppIconsStrength ?? 100}` : "off"
++    property bool _tintReady: false
++    on_TintKeyChanged: tintDelay.restart()
++    function _appTheme(name: string): string {
++        return root._tint && root._tintReady && name === "brb" ? "brb-tinted" : name
++    }
++    Timer {
++        id: tintDelay
++        interval: 1500
++        onTriggered: {
++            if (tintProc.running) { tintDelay.restart(); return }
++            const c = Appearance.colors.colPrimary
++            const hex = "#" + [c.r, c.g, c.b].map(x => Math.round(x * 255).toString(16).padStart(2, "0")).join("")
++            tintProc.command = root._tint
++                ? ["brb", "icons", "tint", hex, String(Config.options?.appearance?.tintAppIconsStrength ?? 100)]
++                : ["brb", "icons", "off"]
++            tintProc.running = true
++        }
++    }
++    Process {
++        id: tintProc
++        onExited: (exitCode, exitStatus) => {
++            const ready = root._tint && exitCode === 0
++            if (exitCode !== 0)
++                console.warn("[IconThemeService] brb icons failed:", exitCode)
++            if (ready !== root._tintReady) {
++                root._tintReady = ready
++                if (root.currentTheme.length > 0)
++                    root._apply(root.currentTheme, true)
++            }
++        }
++    }
++
+ }
+diff --git a/services/Vpn.qml b/services/Vpn.qml
+index e52b1be..07074e4 100644
+--- a/services/Vpn.qml
++++ b/services/Vpn.qml
+@@ -21,7 +21,57 @@ import qs.services
+ Singleton {
+     id: root
+ 
+-    property var profiles: []
++    // NetworkManager's profiles and brb-vpn (sing-box with the original hysteria clients), shown as one list.
++    property var nmProfiles: []
++    // brb-vpn's state from `brb-vpn watch`, on every change: on, running, busy, testing, current, selected,
++    // nodes [{ id, name, kind, group, delay, error }], subs, error
++    property var brb: null
++    readonly property bool brbInstalled: root.brb !== null
++    readonly property bool brbHasServers: (root.brb?.nodes?.length ?? 0) > 0
++    readonly property var brbCurrent: (root.brb?.nodes ?? []).find(node => node.id === root.brb?.current) ?? null
++    readonly property var brbProfiles: root.brbHasServers ? [{
++        name: root.brbCurrent?.name ?? "VPN", uuid: "brb-vpn", type: "brb", autoconnect: false,
++        active: root.brb.running === true
++    }] : []
++    readonly property var profiles: root.brbProfiles.concat(root.nmProfiles)
++    // meant to be on, and it is not: the tunnel could not start
++    readonly property bool blocked: root.brb?.on === true && root.brb?.running !== true && root.brb?.busy !== true
++        && String(root.brb?.error ?? "").length > 0
++    readonly property bool working: root.busy || root.brb?.busy === true
++    // what the last action said, e.g. "12 servers from 1 subscription"
++    property string brbMessage: ""
++    function brbRun(args: var): void {
++        root.lastError = ""
++        root.brbMessage = ""
++        brbAction.exec(["brb-vpn", ...args])
++    }
++    function brbAdd(text: string): void {
++        root.lastError = ""
++        root.brbMessage = ""
++        brbAdding.exec(["brb-vpn", "add", String(text ?? "")])
++    }
++    function brbTest(): void { if (!brbTesting.running) brbTesting.exec(["brb-vpn", "test"]) }
++    function brbAnswer(text: string): void {
++        try {
++            const answer = JSON.parse(text)
++            if (answer.ok) root.brbMessage = answer.message ?? ""
++            else root.lastError = answer.error ?? ""
++        } catch (error) {}
++    }
++    Process { id: brbAction; stdout: StdioCollector { onStreamFinished: root.brbAnswer(text) } }
++    Process { id: brbAdding; stdout: StdioCollector { onStreamFinished: root.brbAnswer(text) } }
++    Process { id: brbTesting; stdout: StdioCollector { onStreamFinished: root.brbAnswer(text) } }
++    readonly property bool adding: brbAdding.running
++    Process {
++        id: brbWatch
++        running: true
++        command: ["sh", "-c", "command -v brb-vpn >/dev/null || exit 0; exec brb-vpn watch"]
++        stdout: SplitParser {
++            onRead: line => { try { root.brb = JSON.parse(line) } catch (error) {} }
++        }
++        onExited: brbWatchAgain.restart()
++    }
++    Timer { id: brbWatchAgain; interval: 5000; onTriggered: brbWatch.running = true }
+     property bool tailscaleInstalled: false
+     property string tailscaleState: ""
+     property string tailscaleHost: ""
+@@ -94,7 +144,7 @@ Singleton {
+         root.readDetails()
+     }
+     readonly property var watchedInterfaces: {
+-        const out = root.activeProfiles.map(entry => root.profileDetails[entry.uuid]?.device ?? "").filter(dev => dev.length > 0)
++        const out = root.activeProfiles.map(entry => root.profileDetails[entry.uuid]?.device ?? (entry.type === "brb" ? (root.brb?.iface ?? "brb0") : "")).filter(dev => dev.length > 0)
+         if (root.tailscaleUp) out.push("tailscale0")
+         return out
+     }
+@@ -103,7 +153,7 @@ Singleton {
+         if (root.activeProfiles.length > 0 && !detailsProc.running)
+             detailsProc.exec(["bash", "-c", 'for uuid in "$@"; do echo "@$uuid"; '
+                 + 'nmcli -t -f GENERAL.DEVICES,IP4.ADDRESS,IP4.DNS,IP4.GATEWAY connection show uuid "$uuid"; done',
+-                "_", ...root.activeProfiles.map(entry => entry.uuid)])
++                "_", ...root.activeProfiles.filter(entry => entry.type !== "brb").map(entry => entry.uuid)])
+         root.readRates()
+     }
+     function readRates(): void {
+@@ -115,6 +165,7 @@ Singleton {
+ 
+     function setProfile(uuid: string, up: bool): void {
+         if (String(uuid ?? "").length === 0) return
++        if (uuid === "brb-vpn") { root.brbRun([up ? "on" : "off"]); return }
+         root.busy = true
+         root.lastError = ""
+         actionProc.exec(["nmcli", "connection", up ? "up" : "down", "uuid", uuid])
+@@ -183,6 +234,7 @@ Singleton {
+     }
+     function toggleTailscale(): void { root.setTailscale(!root.tailscaleUp) }
+     function toggle(): void {
++        if (root.brb?.on) { root.brbRun(["off"]); return }
+         if (root.connected) {
+             root.busy = true
+             root.lastError = ""
+@@ -192,6 +244,7 @@ Singleton {
+                 "_", root.tailscaleUp ? "1" : "0", ...root.activeProfiles.map(entry => entry.uuid)])
+             return
+         }
++        if (root.brbHasServers) { root.brbRun(["on"]); return }
+         if (root.tailscaleInstalled) { root.setTailscale(true); return }
+         const first = root.profiles[0]
+         if (first) root.setProfile(first.uuid, true)
+@@ -328,7 +381,7 @@ Singleton {
+                         autoconnect: parts[4] === "yes"
+                     })
+                 }
+-                root.profiles = found
++                root.nmProfiles = found
+             }
+         }
+     }
+diff --git a/services/deferred/NiriKeybinds.qml b/services/deferred/NiriKeybinds.qml
+index c4272c9..9549433 100644
+--- a/services/deferred/NiriKeybinds.qml
++++ b/services/deferred/NiriKeybinds.qml
+@@ -5,6 +5,7 @@ import QtQuick
+ import Quickshell
+ import Quickshell.Io
+ import qs.modules.common
++import qs.modules.common.functions
+ import qs
+ import qs.services
+ import "../HyprlandModel.js" as HyprlandModel
+@@ -366,6 +367,53 @@ Singleton {
+             }
+         }
+     }
++    // ── brb: the names and the sections are the comments of 70-binds.kdl ──
++    FileView {
++        id: sectionsFile
++        path: CompositorService.niriNative ? `${FileUtils.trimFileProtocol(Directories.config)}/niri/config.d/70-binds.kdl` : ""
++        blockLoading: true
++    }
++    function withSections(result) {
++        sectionsFile.reload()
++        const names = { "Mod": "Super", "Control": "Ctrl" }
++        const id = kb => [...(kb.mods ?? [])].sort().concat((kb.key ?? "").toLowerCase()).join("+")
++        const sections = [], seen = {}
++        let section = null, comment = ""
++        const lines = (sectionsFile.text() ?? "").split("\n").map(line => line.trim())
++        for (let i = 0; i < lines.length; i++) {
++            const rule = /^\/\/ ═{5,}$/
++            if (rule.test(lines[i]) && rule.test(lines[i + 2] ?? "")) {
++                section = { name: lines[i + 1].replace(/^\/\/\s*/, ""), children: [{ keybinds: [] }] }
++                sections.push(section)
++                comment = ""
++                i += 2
++            } else if (lines[i].startsWith("//")) {
++                comment = lines[i].replace(/^\/\/\s*/, "")
++            } else if (section && comment) {
++                const combo = lines[i].match(/^([\w+]+)(?=[\s{]).*\{/)?.[1]?.split("+")
++                if (!combo)
++                    continue
++                const key = combo.pop()
++                const bind = { mods: combo.map(mod => names[mod] ?? mod), key: key, comment: comment }
++                if (seen[id(bind)])
++                    continue
++                seen[id(bind)] = true
++                // "… 1 to 9" is one row
++                const many = /\b1 to 9$/.test(comment)
++                if (many && key !== "1")
++                    continue
++                section.children[0].keybinds.push(many ? Object.assign(bind, { key: "1 … 9" }) : bind)
++            }
++        }
++        if (sections.length === 0)
++            return result
++        const rest = result.children.map(cat => ({
++            name: cat.name,
++            children: [{ keybinds: (cat.children?.[0]?.keybinds ?? []).filter(kb => !seen[id(kb)]) }]
++        }))
++        return Object.assign({}, result, { children: sections.concat(rest).filter(cat => cat.children[0].keybinds.length > 0) })
++    }
++
+     // ── Legacy keybind parser (cheatsheet) ───────────────────────────────
+     Process {
+         id: keybindParser
+@@ -388,7 +436,7 @@ Singleton {
+                         console.warn("[NiriKeybinds] Parser error:", result.error)
+                         root.errorMessage = result.error
+                     } else if (result.children && result.children.length > 0) {
+-                        root.keybinds = result
++                        root.keybinds = root.withSections(result)
+                         root.configPath = result.configPath ?? ""
+                         root.loaded = true
+                         console.info("[NiriKeybinds] Loaded", result.children.length, "categories from", root.configPath)

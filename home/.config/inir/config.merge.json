@@ -1,0 +1,153 @@
+{
+  "welcomeWizard": {
+    "completed": true,
+    "stylePreset": "material"
+  },
+  "language": {
+    "ui": "en_US"
+  },
+  "weather": {
+    "enable": false
+  },
+  "shellUpdates": {
+    "enabled": false
+  },
+  "material": {
+    "bar": {
+      "appearanceStyle": "classic",
+      "cornerStyle": 0,
+      "borderless": false,
+      "layout": {
+        "migrated": true,
+        "left": [
+          "leftSidebarButton",
+          "afk",
+          "activeWindow"
+        ],
+        "centerLeft": [
+          "resources",
+          "media"
+        ],
+        "center": [
+          "workspaces"
+        ],
+        "centerRight": [
+          "clock",
+          "utilButtons",
+          "battery"
+        ],
+        "right": [
+          "rightSidebarButton",
+          "vpn",
+          "mic",
+          "tray",
+          "timer",
+          "spacer"
+        ]
+      },
+      "utilButtons": {
+        "showScreenSnip": true,
+        "showKeyboardToggle": false,
+        "showDarkModeToggle": true,
+        "showColorPicker": true,
+        "showMicToggle": false,
+        "showScreenRecord": false,
+        "showNotepad": false,
+        "showPerformanceProfileToggle": false
+      },
+      "tray": {
+        "monochromeIcons": false
+      },
+      "workspaces": {
+        "monochromeIcons": false
+      }
+    },
+    "dock": {
+      "enable": false,
+      "hoverToReveal": true,
+      "pinnedOnStartup": false
+    },
+    "sidebar": {
+      "left": {
+        "tabOrder": [
+          "ai",
+          "widgets",
+          "wallhaven",
+          "news",
+          "tools",
+          "software",
+          "translator",
+          "anime",
+          "animeSchedule",
+          "ytmusic"
+        ]
+      },
+      "quickToggles": {
+        "style": "android",
+        "android": {
+          "columns": 5,
+          "toggles": [
+            {
+              "size": 2,
+              "type": "network"
+            },
+            {
+              "size": 2,
+              "type": "bluetooth"
+            },
+            {
+              "size": 1,
+              "type": "nightLight"
+            },
+            {
+              "size": 2,
+              "type": "vpn"
+            },
+            {
+              "size": 1,
+              "type": "mic"
+            },
+            {
+              "size": 1,
+              "type": "easyEffects"
+            },
+            {
+              "size": 1,
+              "type": "idleInhibitor"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "vpn": {
+    "quickToggle": true,
+    "details": true
+  },
+  "idle": {
+    "restTimeout": 600,
+    "screenOffTimeout": 900,
+    "lockTimeout": 0,
+    "suspendTimeout": 0,
+    "lockBeforeSleep": true
+  },
+  "appearance": {
+    "iconTheme": "brb",
+    "wallpaperTheming": {
+      "terminalColorAdjustments": {
+        "saturation": 0.4,
+        "brightness": 0.6,
+        "harmony": 0.4,
+        "backgroundBrightness": 0.2
+      }
+    },
+    "tintAppIcons": true,
+    "tintAppIconsStrength": 100
+  },
+  "tray": {
+    "monochromeIcons": false
+  },
+  "altSwitcher": {
+    "monochromeIcons": false
+  }
+}

@@ -1,0 +1,16 @@
+name = "onnxruntime"
+version = "1.32.0"
+rev = 1
+desc = "the ONNX Runtime library, for dictate; kept apart in /usr/lib/brb so nothing else picks it up"
+home = "https://onnxruntime.ai"
+repo = "microsoft/onnxruntime"
+
+src = [{ url = "https://github.com/microsoft/onnxruntime/releases/download/v{version}/onnxruntime-linux-x64-{version}.tgz", sha256 = "bb169b7e374731730d2ae406fb39de7be4b315f413a9132efe896261c31bb503" }]
+
+deps = ["glibc"]
+
+build = '''
+cd onnxruntime-linux-x64-*/
+install -Dm755 "lib/libonnxruntime.so.$VERSION" "$DESTDIR/usr/lib/brb/libonnxruntime.so"
+install -Dm644 LICENSE "$DESTDIR/usr/share/licenses/onnxruntime/LICENSE"
+'''

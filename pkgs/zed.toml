@@ -1,0 +1,18 @@
+name = "zed"
+version = "1.32.0"
+rev = 1
+desc = "the editor, official build"
+home = "https://zed.dev"
+repo = "zed-industries/zed"
+
+src = [{ url = "https://github.com/zed-industries/zed/releases/download/v{version}/zed-linux-x86_64.tar.gz", sha256 = "ce164b3f1f92cc947379c6c1dad359d0d7ac05fe1439a5ef387f4ddbc2a8221c" }]
+
+deps = ["alsa-lib", "fontconfig", "libxkbcommon", "vulkan-loader", "wayland"]
+
+build = '''
+mkdir -p "$DESTDIR/usr/lib" "$DESTDIR/usr/bin"
+cp -a zed.app "$DESTDIR/usr/lib/zed.app"
+ln -s ../lib/zed.app/bin/zed "$DESTDIR/usr/bin/zed"
+mv "$DESTDIR/usr/lib/zed.app/share" "$DESTDIR/usr/share"
+sed -i 's|^Exec=.*zed |Exec=zed |; s|^TryExec=.*|TryExec=zed|' "$DESTDIR"/usr/share/applications/*.desktop
+'''

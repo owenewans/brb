@@ -1,0 +1,197 @@
+# everything installed from the void repos. one package per line, # starts a comment.
+# what the repos lack is built from the recipes in pkgs/
+
+# base
+base-system
+linux-mainline           # the latest kernel; 6.18 from base-system stays as a fallback
+linux-mainline-headers
+linux-headers
+linux-firmware-network
+intel-ucode
+limine
+efibootmgr
+dracut
+terminus-font
+xfsprogs
+dosfstools
+gptfdisk
+opendoas
+zramen
+chrony
+cronie
+socklog-void
+void-repo-nonfree
+void-repo-multilib
+void-repo-multilib-nonfree
+
+# hardware: rtx 3050, realtek usb wifi, thronmax over usb
+nvidia
+nvidia-libs-32bit
+nvidia-vaapi-driver
+egl-wayland2             # niri and the shell on the nvidia driver
+mesa-dri                 # fallback: without it there is no desktop on nouveau or in a vm
+v4l2loopback
+bluez
+ddcutil
+i2c-tools
+usbutils
+pciutils
+
+# session
+dbus
+elogind
+polkit
+turnstile
+greetd
+tuigreet
+gnome-keyring
+seahorse
+xdg-user-dirs
+xdg-utils
+xdg-desktop-portal
+xdg-desktop-portal-gnome
+xdg-desktop-portal-gtk
+
+# network
+NetworkManager
+nftables
+openssh
+wireguard-tools
+wireproxy
+
+# sound
+pipewire
+alsa-pipewire
+libspa-bluetooth
+wireplumber
+pulseaudio-utils
+easyeffects
+playerctl
+
+# desktop
+niri
+xwayland-satellite
+grim
+slurp
+wl-clipboard
+wtype
+wayvnc
+libnotify
+fuzzel
+gsettings-desktop-schemas
+dconf
+papirus-icon-theme
+fonts-roboto-ttf
+nerd-fonts-symbols-ttf
+noto-fonts-ttf
+noto-fonts-cjk
+noto-fonts-emoji
+twemoji
+dejavu-fonts-ttf
+
+# what the desktop shell (iNiR) runs; it brings its own Qt, so no quickshell here
+matugen                  # colours from the wallpaper
+awww                     # the wallpaper
+cliphist
+swayidle
+wlsunset                 # night light
+hyprpicker               # colour picker
+gpu-screen-recorder
+swappy                   # draw on a screenshot
+ImageMagick
+songrec                  # what song is this
+translate-shell
+qalculate                # maths in the launcher
+upower
+power-profiles-daemon
+brightnessctl
+geoclue2
+gowall
+socat
+pavucontrol
+network-manager-applet   # nm-connection-editor
+blueman
+kdialog
+mpv-mpris
+libdbusmenu-gtk3         # menus of tray icons
+lsp-plugins-lv2          # the effects easyeffects uses
+
+# Qt and KDE apps follow the shell's colours through these
+qt6ct
+qt5ct
+qt6-wayland
+qt6-svg
+kvantum
+breeze
+breeze-icons
+plasma-integration
+kde-cli-tools
+kf6-syntax-highlighting
+
+# apps
+kitty
+firefox
+obs
+PrismLauncher
+openjdk8-jre
+openjdk21-jre
+steam
+gamemode
+nautilus
+loupe
+file-roller
+mpv
+yt-dlp
+ffmpeg
+krita
+qemu-system-amd64        # not qemu: that pulls in every architecture
+qemu-firmware
+qemu-img
+
+# command line
+fish-shell
+starship
+git
+github-cli
+eza
+fd
+bat
+fzf
+ripgrep
+jq
+zoxide
+btop
+htop
+fastfetch
+micro
+vim
+tree
+unzip
+zip
+7zip
+rsync
+aria2
+wget
+curl
+zstd
+whois
+bind-utils
+inetutils
+man-db
+tesseract-ocr
+tesseract-ocr-eng
+tesseract-ocr-rus
+cava
+android-tools
+
+# development
+base-devel
+go
+nodejs
+uv
+python3
+podman
+flatpak
+fuse
+fuse3
+libwebkit2gtk41

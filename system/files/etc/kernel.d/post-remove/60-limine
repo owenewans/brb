@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /etc/kernel.d/post-install/60-limine "$@"

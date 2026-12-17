@@ -1,0 +1,8 @@
+[Graph]
+colorScheme=dark
+colorTheme=userDefined
+plotAreaBackgroundColor={{low|rgb}}
+backgroundColor={{base|rgb}}
+seriesColors={{accent|rgb}}
+labelTextColor={{dim|rgb}}
+labelBackgroundColor={{raised|rgb}}

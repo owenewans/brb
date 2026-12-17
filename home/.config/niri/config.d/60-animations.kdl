@@ -1,0 +1,80 @@
+// Animations. Windows open as a circle growing from their middle and close as one shrinking into it.
+// The shaders get the window's picture and how far along the animation is (0 to 1).
+
+animations {
+    // off
+
+    workspace-switch {
+        spring damping-ratio=1.0 stiffness=1000 epsilon=0.0001
+    }
+
+    window-open {
+        duration-ms 420
+        curve "cubic-bezier" 0.05 0.7 0.1 1.0
+        custom-shader r"
+            vec4 open_color(vec3 coords_geo, vec3 size_geo) {
+                float p = niri_clamped_progress;
+                // the picture grows from 92 % to full size
+                float s = mix(0.92, 1.0, p);
+                vec3 g = vec3((coords_geo.xy - 0.5) / s + 0.5, 1.0);
+                vec4 color = texture2D(niri_tex, (niri_geo_to_tex * g).st);
+                if (g.x < 0.0 || g.y < 0.0 || g.x > 1.0 || g.y > 1.0)
+                    color = vec4(0.0);
+                // inside a circle with a soft edge; at the end it is past the corners
+                float soft = 28.0;
+                float d = length((coords_geo.xy - 0.5) * size_geo.xy);
+                float r = (0.5 * length(size_geo.xy) + soft) * p;
+                return color * (1.0 - smoothstep(r - soft, r, d)) * smoothstep(0.0, 0.25, p);
+            }
+        "
+    }
+
+    window-close {
+        duration-ms 320
+        curve "cubic-bezier" 0.3 0.0 0.8 0.15
+        custom-shader r"
+            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
+                float p = niri_clamped_progress;
+                float s = mix(1.0, 0.94, p);
+                vec3 g = vec3((coords_geo.xy - 0.5) / s + 0.5, 1.0);
+                vec4 color = texture2D(niri_tex, (niri_geo_to_tex * g).st);
+                if (g.x < 0.0 || g.y < 0.0 || g.x > 1.0 || g.y > 1.0)
+                    color = vec4(0.0);
+                // the circle shrinks into the middle
+                float soft = 28.0;
+                float d = length((coords_geo.xy - 0.5) * size_geo.xy);
+                float r = (0.5 * length(size_geo.xy) + soft) * (1.0 - p);
+                return color * (1.0 - smoothstep(r - soft, r, d));
+            }
+        "
+    }
+
+    horizontal-view-movement {
+        spring damping-ratio=1.0 stiffness=900 epsilon=0.0001
+    }
+
+    window-movement {
+        spring damping-ratio=0.92 stiffness=850 epsilon=0.0001
+    }
+
+    window-resize {
+        spring damping-ratio=1.0 stiffness=850 epsilon=0.0001
+    }
+
+    config-notification-open-close {
+        spring damping-ratio=0.7 stiffness=1000 epsilon=0.001
+    }
+
+    screenshot-ui-open {
+        duration-ms 200
+        curve "cubic-bezier" 0.05 0.7 0.1 1.0
+    }
+
+    overview-open-close {
+        spring damping-ratio=1.0 stiffness=900 epsilon=0.0001
+    }
+
+    recent-windows-close {
+        spring damping-ratio=1.0 stiffness=1000 epsilon=0.001
+    }
+}

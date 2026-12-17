@@ -1,0 +1,4 @@
+#!/bin/sh
+# trim the ssd and remove old kernels. vkpurge keeps the running kernel and the latest in each series
+fstrim -a
+vkpurge rm all >/dev/null

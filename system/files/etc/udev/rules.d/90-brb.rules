@@ -1,0 +1,3 @@
+# keyboard lighting and mouse for the k633-rgb, without root
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="258a", ATTRS{idProduct}=="0049", MODE="0660", GROUP="input"
+SUBSYSTEM=="misc", KERNEL=="uinput", MODE="0660", GROUP="input"

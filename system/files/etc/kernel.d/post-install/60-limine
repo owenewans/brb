@@ -1,0 +1,54 @@
+#!/bin/sh
+# builds the boot menu from the kernels in /boot. the newest kernel that has
+# the video driver built comes first: without the driver there is no desktop
+set -eu
+. /etc/default/limine
+
+root=$(awk '$1 !~ /^#/ && $2 == "/" { print $1 }' /etc/fstab)
+if [ -z "$root" ]; then
+    echo "limine: /etc/fstab has no root entry, so the menu was left as it is." >&2
+    exit 1
+fi
+
+good= other=
+for k in $(ls /boot | sed -n 's/^vmlinuz-//p' | sort -Vr); do
+    [ -s "/boot/initramfs-$k.img" ] || continue
+    if [ -n "$(find "/usr/lib/modules/$k" -name 'nvidia.ko*' 2>/dev/null)" ]; then
+        good="$good $k"
+    else
+        other="$other $k"
+    fi
+done
+if [ -z "$good$other" ]; then
+    echo "limine: /boot has no kernel with an initramfs, so the menu was left as it is." >&2
+    exit 1
+fi
+
+new=/boot/limine.conf.new
+{
+    echo "timeout: $TIMEOUT"
+    echo "quiet: yes"
+    echo "interface_branding: brb"
+    echo "interface_branding_colour: $ACCENT"
+    echo "interface_help_hidden: yes"
+    echo "term_background: 00$BACK"
+    echo "term_foreground: $TEXT"
+    for k in $good $other; do
+        note=
+        case " $other " in *" $k "*) note=" (no nvidia)" ;; esac
+        printf '\n/%s%s\n' "$k" "$note"
+        echo "    protocol: linux"
+        echo "    path: boot():/vmlinuz-$k"
+        echo "    module_path: boot():/initramfs-$k.img"
+        echo "    cmdline: root=$root $CMDLINE"
+    done
+} >"$new"
+mv -f "$new" /boot/limine.conf
+
+# update the boot loader itself along with the kernel
+src=/usr/share/limine/BOOTX64.EFI dst=/boot/EFI/BOOT/BOOTX64.EFI
+if ! cmp -s "$src" "$dst"; then
+    mkdir -p "${dst%/*}"
+    cp "$src" "$dst.new"
+    mv -f "$dst.new" "$dst"
+fi

@@ -1,0 +1,44 @@
+# the one place for fonts, and for the colours that don't come from the
+# wallpaper. these colours are now only for the console, the boot menu, the
+# login and a few static app configs; the desktop and apps take their colours
+# from the wallpaper through the shell. after a change, run `brb apply` and
+# `brb system`.
+
+[surface]
+void = "#0b0b0b"      # behind windows, panels
+base = "#141414"      # the body of any window
+low = "#101010"       # sunken: sidebars, input fields
+raised = "#1e1e1e"    # cards, buttons, tabs
+high = "#262626"      # menus, hover
+line = "#2e2e2e"      # thin dividers
+outline = "#474747"   # borders that need to be visible
+
+[text]
+text = "#c9c9c9"
+strong = "#e6e6e6"
+dim = "#8f8f8f"
+faint = "#6e6e6e"
+
+[accent]
+accent = "#8a9ba8"
+accent_soft = "#2b3238"   # background behind the accent: your own message, the selected row
+accent_hi = "#a4b3bf"
+on_accent = "#0b0b0b"
+slate = "#708090"
+
+[signal]
+red = "#b55858"
+red_hi = "#cc7070"
+green = "#789978"
+green_hi = "#90b090"
+yellow = "#b59d6b"
+yellow_hi = "#ccb584"
+cyan = "#759999"
+cyan_hi = "#8fb2b2"
+
+[type]
+ui = "Google Sans Flex"
+mono = "JetBrainsMono Nerd Font"
+emoji = "Twemoji"
+cursor = "Bibata-Modern-Classic"
+icons = "brb"

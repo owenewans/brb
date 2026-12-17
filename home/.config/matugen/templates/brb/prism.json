@@ -1,0 +1,30 @@
+{
+  "name": "brb",
+  "widgets": "Fusion",
+  "colors": {
+    "Window": "{{colors.app_window_bg.default.hex}}",
+    "WindowText": "{{colors.on_surface.default.hex}}",
+    "Base": "{{colors.surface_container.default.hex}}",
+    "AlternateBase": "{{colors.surface_container_high.default.hex}}",
+    "ToolTipBase": "{{colors.surface_container_highest.default.hex}}",
+    "ToolTipText": "{{colors.on_surface.default.hex}}",
+    "Text": "{{colors.on_surface.default.hex}}",
+    "Button": "{{colors.surface_container_high.default.hex}}",
+    "ButtonText": "{{colors.on_surface.default.hex}}",
+    "BrightText": "{{colors.app_error.default.hex}}",
+    "Link": "{{colors.primary.default.hex}}",
+    "Highlight": "{{colors.primary.default.hex}}",
+    "HighlightedText": "{{colors.app_background.default.hex}}",
+    "fadeColor": "{{colors.surface_container_highest.default.hex}}",
+    "fadeAmount": 0.48
+  },
+  "logColors": {
+    "Message": "{{colors.on_surface.default.hex}}",
+    "Launcher": "{{colors.primary.default.hex}}",
+    "Debug": "{{colors.primary.default.hex}}",
+    "Warning": "{{colors.app_warning.default.hex}}",
+    "Error": "{{colors.app_error.default.hex}}",
+    "Fatal": "{{colors.app_error.default.hex}}",
+    "FatalHighlight": "{{colors.surface_container_highest.default.hex}}"
+  }
+}

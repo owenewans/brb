@@ -1,0 +1,270 @@
+// Key bindings. Super+/ shows them all; the comment above a bind is its name there.
+
+binds {
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // afk
+    // ═══════════════════════════════════════════════════════════════════════
+
+    // Ask afk, about the selected text if there is any
+    Mod+A repeat=false { spawn "afk-grab"; }
+
+    // Ask afk about a piece of the screen
+    Mod+Ctrl+A repeat=false { spawn "afk-grab" "shot"; }
+
+    // Dictate into the focused window
+    Mod+O repeat=false { spawn "inir" "dictation" "toggle"; }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Apps
+    // ═══════════════════════════════════════════════════════════════════════
+
+    // Terminal
+    Mod+Return { spawn "kitty" "-1"; }
+    Mod+T { spawn "kitty" "-1"; }
+
+    // Browser
+    Mod+W { spawn "firefox"; }
+
+    // Files
+    Mod+E { spawn "nautilus" "--new-window"; }
+
+    // Code editor
+    Mod+C { spawn "zed"; }
+
+    // Task manager
+    Ctrl+Shift+Escape { spawn "kitty" "-1" "--class" "btop" "btop"; }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Shell
+    // ═══════════════════════════════════════════════════════════════════════
+
+    // Search apps, files, maths and actions
+    Mod+Space repeat=false { spawn "inir" "overview" "toggle"; }
+
+    // Every workspace at once
+    Mod+Tab repeat=false { toggle-overview; }
+
+    // Left sidebar
+    Mod+B repeat=false { spawn "inir" "sidebarLeft" "toggle"; }
+
+    // Right sidebar: quick settings, notifications, calendar
+    Mod+N repeat=false { spawn "inir" "sidebarRight" "toggle"; }
+
+    // Clipboard history
+    Mod+V repeat=false { spawn "inir" "clipboard" "toggle"; }
+
+    // Media controls
+    Mod+M repeat=false { spawn "inir" "mediaControls" "toggle"; }
+
+    // Floating tools: crosshair, notes, resources and more
+    Mod+G repeat=false { spawn "inir" "overlay" "toggle"; }
+
+    // Hide or show the bar
+    Mod+J repeat=false { spawn "inir" "bar" "toggle"; }
+
+    // On-screen keyboard
+    Mod+K repeat=false { spawn "inir" "osk" "toggle"; }
+
+    // Wallpaper selector
+    Mod+Ctrl+T repeat=false { spawn "inir" "wallpaperSelector" "toggle"; }
+
+    // Settings
+    Mod+I repeat=false { spawn "inir" "settings"; }
+
+    // This cheatsheet
+    Mod+Slash repeat=false { spawn "inir" "cheatsheet" "toggle"; }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Screen
+    // ═══════════════════════════════════════════════════════════════════════
+
+    // Snip a region
+    Mod+Shift+S repeat=false { spawn "inir" "region" "screenshot"; }
+
+    // Screenshot, text, search and recording in one toolbar
+    Mod+Shift+D repeat=false { spawn "inir" "region" "menu"; }
+
+    // Copy the text in a region
+    Mod+Shift+T repeat=false { spawn "inir" "region" "ocr"; }
+
+    // Search a region on the web
+    Mod+Shift+A repeat=false { spawn "inir" "region" "search"; }
+
+    // Record a region with sound
+    Mod+Shift+R repeat=false { spawn "inir" "region" "recordWithSound"; }
+
+    // Pick a colour
+    Mod+Shift+C repeat=false { spawn "inir" "colorpicker"; }
+
+    // Screenshot of the screen
+    Print { screenshot-screen; }
+
+    // Screenshot of the window
+    Alt+Print { screenshot-window; }
+
+    // Zoom in
+    Mod+Equal { spawn "inir" "zoom" "zoomIn"; }
+
+    // Zoom out
+    Mod+Minus { spawn "inir" "zoom" "zoomOut"; }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Sound
+    // ═══════════════════════════════════════════════════════════════════════
+
+    // Mute or unmute the microphone
+    Mod+Grave allow-when-locked=true repeat=false { spawn "inir" "audio" "micMute"; }
+    XF86AudioMicMute allow-when-locked=true repeat=false { spawn "inir" "audio" "micMute"; }
+
+    // Mute the sound
+    Mod+Shift+M allow-when-locked=true repeat=false { spawn "inir" "audio" "mute"; }
+    XF86AudioMute allow-when-locked=true repeat=false { spawn "inir" "audio" "mute"; }
+
+    // Play or pause
+    Mod+Shift+P allow-when-locked=true repeat=false { spawn "inir" "mpris" "playPause"; }
+    XF86AudioPlay allow-when-locked=true repeat=false { spawn "inir" "mpris" "playPause"; }
+
+    // Next track
+    Mod+Shift+N allow-when-locked=true { spawn "inir" "mpris" "next"; }
+    XF86AudioNext allow-when-locked=true { spawn "inir" "mpris" "next"; }
+
+    // Previous track
+    Mod+Shift+B allow-when-locked=true { spawn "inir" "mpris" "previous"; }
+    XF86AudioPrev allow-when-locked=true { spawn "inir" "mpris" "previous"; }
+
+    // Louder
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "inir" "audio" "volumeUp"; }
+
+    // Quieter
+    XF86AudioLowerVolume allow-when-locked=true { spawn "inir" "audio" "volumeDown"; }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Windows
+    // ═══════════════════════════════════════════════════════════════════════
+
+    // Close the window
+    Mod+Q repeat=false allow-inhibiting=false { close-window; }
+
+    // Fullscreen
+    Mod+F repeat=false { fullscreen-window; }
+
+    // Cycle the column width: half, most, all
+    Mod+D repeat=false { switch-preset-column-width; }
+    Mod+Comma repeat=false { switch-preset-column-width; }
+
+    // Full column width
+    Mod+Shift+Comma repeat=false { set-column-width "100%"; }
+
+    // Float or tile the window
+    Mod+Alt+Space repeat=false { toggle-window-floating; }
+
+    // Scratchpad
+    Mod+S repeat=false { spawn "inir" "scratchpad" "toggle"; }
+
+    // Send the window to the scratchpad
+    Mod+Alt+S repeat=false { spawn "inir" "scratchpad" "send"; }
+
+    // Into the left column, or out of this one
+    Mod+BracketLeft { consume-or-expel-window-left; }
+
+    // Into the right column, or out of this one
+    Mod+BracketRight { consume-or-expel-window-right; }
+
+    // Window on the left
+    Mod+Left { focus-column-left; }
+
+    // Window on the right
+    Mod+Right { focus-column-right; }
+
+    // Window or workspace above
+    Mod+Up { focus-window-or-workspace-up; }
+
+    // Window or workspace below
+    Mod+Down { focus-window-or-workspace-down; }
+
+    // Window on the right
+    Alt+WheelScrollDown { focus-column-right; }
+
+    // Window on the left
+    Alt+WheelScrollUp { focus-column-left; }
+
+    // Move the column left
+    Mod+Shift+Left { move-column-left; }
+
+    // Move the column right
+    Mod+Shift+Right { move-column-right; }
+
+    // Move the window up, or a workspace up
+    Mod+Shift+Up { move-window-up-or-to-workspace-up; }
+
+    // Move the window down, or a workspace down
+    Mod+Shift+Down { move-window-down-or-to-workspace-down; }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Workspaces
+    // ═══════════════════════════════════════════════════════════════════════
+
+    // Go to workspace 1 to 9
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+    Mod+6 { focus-workspace 6; }
+    Mod+7 { focus-workspace 7; }
+    Mod+8 { focus-workspace 8; }
+    Mod+9 { focus-workspace 9; }
+
+    // Move the column to workspace 1 to 9
+    Mod+Shift+1 { move-column-to-workspace 1; }
+    Mod+Shift+2 { move-column-to-workspace 2; }
+    Mod+Shift+3 { move-column-to-workspace 3; }
+    Mod+Shift+4 { move-column-to-workspace 4; }
+    Mod+Shift+5 { move-column-to-workspace 5; }
+    Mod+Shift+6 { move-column-to-workspace 6; }
+    Mod+Shift+7 { move-column-to-workspace 7; }
+    Mod+Shift+8 { move-column-to-workspace 8; }
+    Mod+Shift+9 { move-column-to-workspace 9; }
+
+    // Next workspace
+    Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
+    Mod+Page_Down { focus-workspace-down; }
+
+    // Previous workspace
+    Mod+WheelScrollUp cooldown-ms=150 { focus-workspace-up; }
+    Mod+Page_Up { focus-workspace-up; }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Session
+    // ═══════════════════════════════════════════════════════════════════════
+
+    // Lock the screen
+    Mod+L repeat=false { spawn "inir" "lock" "activate"; }
+
+    // Power menu
+    Ctrl+Alt+Delete repeat=false { spawn "inir" "session" "toggle"; }
+
+    // Screen off; any input wakes it
+    Mod+Shift+O repeat=false { power-off-monitors; }
+
+    // Quit to the login screen
+    Mod+Shift+E { quit; }
+
+    // Pass every shortcut to the app, for remote desktops
+    Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Window switcher
+// ═══════════════════════════════════════════════════════════════════════
+
+recent-windows {
+    binds {
+        // Next window
+        Alt+Tab { next-window; }
+
+        // Previous window
+        Alt+Shift+Tab { previous-window; }
+    }
+}

@@ -1,0 +1,13 @@
+[Profile0]
+Name=brb
+IsRelative=1
+Path=brb
+Default=1
+
+[General]
+StartWithLastProfile=1
+Version=2
+
+[Install4F96D1932A9F858E]
+Default=brb
+Locked=1

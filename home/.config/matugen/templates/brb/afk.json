@@ -1,0 +1,10 @@
+{
+  "bg": "{{colors.app_window_bg.default.hex}}",
+  "surface": "{{colors.surface_container.default.hex}}",
+  "fg": "{{colors.on_surface.default.hex}}",
+  "dim": "{{colors.outline.default.hex}}",
+  "accent": "{{colors.primary.default.hex}}",
+  "ok": "{{colors.app_success.default.hex}}",
+  "warn": "{{colors.app_warning.default.hex}}",
+  "danger": "{{colors.app_error.default.hex}}"
+}

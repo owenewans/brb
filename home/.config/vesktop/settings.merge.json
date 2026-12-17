@@ -1,0 +1,8 @@
+{
+  "splashTheming": true,
+  "splashColor": "rgb({{text|rgb}})",
+  "splashBackground": "rgb({{base|rgb}})",
+  "enableSplashScreen": false,
+  "minimizeToTray": true,
+  "spellCheckLanguages": ["en-US", "ru"]
+}

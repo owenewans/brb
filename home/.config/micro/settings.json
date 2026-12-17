@@ -1,0 +1,11 @@
+{
+    "colorscheme": "simple",
+    "diffgutter": true,
+    "mkparents": true,
+    "savecursor": true,
+    "scrollbar": false,
+    "softwrap": true,
+    "wordwrap": true,
+    "statusformatl": "$(filename) $(modified)",
+    "statusformatr": "$(line):$(col)"
+}

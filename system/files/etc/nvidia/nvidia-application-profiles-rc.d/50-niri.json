@@ -1,0 +1,8 @@
+{
+    "rules": [
+        { "pattern": { "feature": "procname", "matches": "niri" }, "profile": "brb-niri" }
+    ],
+    "profiles": [
+        { "name": "brb-niri", "settings": [{ "key": "GLVidHeapReuseRatio", "value": 0 }] }
+    ]
+}

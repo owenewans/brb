@@ -1,0 +1,15 @@
+name = "freshgram"
+version = "7.6.0"
+rev = 1
+desc = "Telegram, the official freshGram build"
+home = "https://github.com/Snowy-Fluffy/freshGram"
+repo = "Snowy-Fluffy/freshGram"
+
+src = [{ url = "https://github.com/Snowy-Fluffy/freshGram/releases/download/v{version}/freshGram.deb", sha256 = "08b17db69177fc2cbe6f22c757aedc3a753a575e6376bd14cfc6bfb743ca5b05", as = "freshgram.deb" }]
+
+needs = ["base-devel"]
+
+build = '''
+ar p freshgram.deb "$(ar t freshgram.deb | grep '^data.tar')" >data.tar
+tar -xf data.tar -C "$DESTDIR"
+'''

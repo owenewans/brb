@@ -1,0 +1,8 @@
+# the limine hook takes the root from /etc/fstab
+CMDLINE="{{cmdline}}"
+# the menu is hidden. hold any key at power-on to show it
+TIMEOUT=0.3
+TEXT={{text|hex}}
+DIM={{faint|hex}}
+BACK={{void|hex}}
+ACCENT={{accent|hex}}

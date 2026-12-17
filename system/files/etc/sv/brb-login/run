@@ -1,0 +1,14 @@
+#!/bin/sh
+# greetd logs in by itself once per boot. if elogind is not ready by then,
+# the session gets no graphics card. the first call to login1 starts it
+exec 2>&1
+sv check dbus >/dev/null || exit 1
+sv check turnstiled >/dev/null || exit 1
+i=0
+until dbus-send --system --print-reply --dest=org.freedesktop.login1 /org/freedesktop/login1 \
+    org.freedesktop.DBus.Peer.Ping >/dev/null 2>&1 && ls /dev/dri/card* >/dev/null 2>&1; do
+    i=$((i + 1))
+    [ $i -lt 50 ] || break
+    sleep 0.1
+done
+exec greetd

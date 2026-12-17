@@ -1,0 +1,12 @@
+name = "deepfilternet"
+version = "0.5.6"
+rev = 1
+desc = "microphone noise suppression, used by easyeffects"
+home = "https://github.com/Rikorose/DeepFilterNet"
+repo = "Rikorose/DeepFilterNet"
+
+src = [{ url = "https://github.com/Rikorose/DeepFilterNet/releases/download/v{version}/libdeep_filter_ladspa-{version}-x86_64-unknown-linux-gnu.so", sha256 = "2ca3205c2911d389604a826a240e745597d50252b5cab81c8248252b335e2236", as = "libdeep_filter_ladspa.so" }]
+
+build = '''
+install -Dm644 libdeep_filter_ladspa.so "$DESTDIR/usr/lib/ladspa/libdeep_filter_ladspa.so"
+'''

@@ -1,0 +1,30 @@
+name = "brb-icons"
+version = "1.0"
+rev = 1
+desc = "Papirus-Dark with grey folders, the base that brb icons tint recolours; links, not copies, so it survives updates"
+home = "https://github.com/PapirusDevelopmentTeam/papirus-icon-theme"
+
+deps = ["papirus-icon-theme"]
+needs = ["papirus-icon-theme"]
+
+build = '''
+out=$DESTDIR/usr/share/icons/brb
+mkdir -p "$out"
+dirs=
+for size in 16x16 22x22 24x24 32x32 48x48 64x64; do
+    from=/usr/share/icons/Papirus/$size/places
+    mkdir -p "$out/$size/places"
+    dirs="$dirs${dirs:+,}$size/places"
+    for f in "$from"/folder-grey*.svg "$from"/user-grey-*.svg; do
+        [ -e "$f" ] || continue
+        name=$(basename "$f" | sed 's/-grey//')
+        ln -s "$f" "$out/$size/places/$name"
+    done
+done
+{
+    printf '[Icon Theme]\nName=brb\nComment=Papirus-Dark with grey folders\nInherits=Papirus-Dark,hicolor\nDirectories=%s\n' "$dirs"
+    for size in 16x16 22x22 24x24 32x32 48x48 64x64; do
+        printf '\n[%s/places]\nContext=Places\nSize=%s\nType=Fixed\n' "$size" "${size%x*}"
+    done
+} >"$out/index.theme"
+'''

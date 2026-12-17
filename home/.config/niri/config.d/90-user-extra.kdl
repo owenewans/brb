@@ -1,0 +1,113 @@
+// brb: what differs from iNiR's niri config. Later files win.
+
+input {
+    keyboard {
+        xkb {
+            layout "us,ru"
+            options "grp:caps_toggle"
+        }
+        numlock
+    }
+    mod-key-nested "Alt"
+    focus-follows-mouse max-scroll-amount="0%"
+}
+
+output "HDMI-A-1" {
+    mode "1920x1080@74.999"
+    scale 1
+    position x=0 y=0
+}
+
+cursor {
+    xcursor-theme "Bibata-Modern-Classic"
+    xcursor-size 24
+}
+
+// Super+Tab is the way there; a corner that opens it by itself gets in the way.
+gestures {
+    hot-corners { off; }
+}
+
+environment {
+    // Qt and KDE apps read the colours the shell writes to kdeglobals; Kvantum draws them.
+    QT_QPA_PLATFORMTHEME "kde"
+    QT_STYLE_OVERRIDE "kvantum"
+
+    // The shell draws the plain icons and tints them itself; apps get brb-tinted.
+    QS_ICON_THEME "brb"
+
+    // The GPU decodes video, not the processor.
+    LIBVA_DRIVER_NAME "nvidia"
+    NVD_BACKEND "direct"
+    MOZ_DISABLE_RDD_SANDBOX "1"
+}
+
+layout {
+    gaps 8
+
+    preset-column-widths {
+        proportion 0.5
+        proportion 0.8
+        proportion 1.0
+    }
+    default-column-width { proportion 0.5; }
+}
+
+spawn-at-startup "easyeffects" "--hide-window" "--service-mode"
+spawn-at-startup "wayvnc" "-r"
+
+// Unfocused windows stay as they are.
+window-rule {
+    match is-active=false
+    opacity 1.0
+}
+
+window-rule {
+    match app-id="^kitty$"
+    match app-id="^btop$"
+    draw-border-with-background false
+    background-effect { blur true; }
+}
+
+window-rule {
+    match app-id="^firefox$"
+    default-column-width { proportion 1.0; }
+}
+window-rule {
+    match app-id="^dev\\.zed\\.Zed$"
+    default-column-width { proportion 0.8; }
+}
+window-rule {
+    match app-id="^com\\.obsproject\\.Studio$"
+    default-column-width { proportion 1.0; }
+}
+
+// Small tools float.
+window-rule {
+    match app-id="^afk$"
+    open-floating true
+    default-column-width { fixed 900; }
+    default-window-height { fixed 720; }
+}
+window-rule {
+    match app-id="^btop$"
+    open-floating true
+    default-column-width { fixed 1100; }
+    default-window-height { fixed 720; }
+}
+window-rule {
+    match app-id="^com\\.github\\.wwmm\\.easyeffects$"
+    match app-id="^org\\.gnome\\.(Loupe|FileRoller|Calculator)$"
+    match app-id="^xdg-desktop-portal-gtk$"
+    open-floating true
+}
+
+// Private chats and notifications are black in a recording. You still see them.
+window-rule {
+    match app-id="(?i)freshgram|telegram"
+    block-out-from "screencast"
+}
+layer-rule {
+    match namespace="^quickshell:notificationPopup$"
+    block-out-from "screencast"
+}

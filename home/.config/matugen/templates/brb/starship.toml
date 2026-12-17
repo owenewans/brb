@@ -1,0 +1,86 @@
+# brb prompt, coloured by the shell: chips, no arrow. Made by matugen; edit the template.
+"$schema" = "https://starship.rs/config-schema.json"
+add_newline = false
+command_timeout = 1000
+format = "$username$hostname$directory$git_branch${custom.git_dirty}${custom.git_end}$git_state$status "
+right_format = "$cmd_duration$jobs$golang$rust$python$nodejs$zig"
+continuation_prompt = "[  ](fg:{{colors.outline.default.hex}})"
+
+[username]
+format = "[](fg:{{colors.tertiary_container.default.hex}})[$user](bg:{{colors.tertiary_container.default.hex}} fg:{{colors.on_tertiary_container.default.hex}})[](fg:{{colors.tertiary_container.default.hex}}) "
+style_user = ""
+style_root = ""
+
+[hostname]
+format = "[](fg:{{colors.tertiary_container.default.hex}})[󰒋 $hostname](bg:{{colors.tertiary_container.default.hex}} fg:{{colors.on_tertiary_container.default.hex}})[](fg:{{colors.tertiary_container.default.hex}}) "
+
+[directory]
+format = "[](fg:{{colors.secondary_container.default.hex}})[󰉋 ](bg:{{colors.secondary_container.default.hex}} fg:{{colors.primary.default.hex}})[$path$read_only](bg:{{colors.secondary_container.default.hex}} fg:{{colors.on_secondary_container.default.hex}})[](fg:{{colors.secondary_container.default.hex}}) "
+repo_root_format = "[](fg:{{colors.secondary_container.default.hex}})[󰉋 ](bg:{{colors.secondary_container.default.hex}} fg:{{colors.primary.default.hex}})[$repo_root](bold bg:{{colors.secondary_container.default.hex}} fg:{{colors.on_secondary_container.default.hex}})[$path$read_only](bg:{{colors.secondary_container.default.hex}} fg:{{colors.on_secondary_container.default.hex}})[](fg:{{colors.secondary_container.default.hex}}) "
+# inside a repo: the repo's name, then the path in it. starship uses repo_root_format only when repo_root_style is set
+repo_root_style = "bold"
+truncation_length = 3
+truncation_symbol = "…/"
+home_symbol = "~"
+read_only = " 󰌾"
+
+[git_branch]
+format = "[](fg:{{colors.surface_container_highest.default.hex}})[󰘬 $branch](bg:{{colors.surface_container_highest.default.hex}} fg:{{colors.on_surface.default.hex}})"
+truncation_length = 24
+
+[git_status]
+disabled = true
+
+[git_state]
+format = "[](fg:{{colors.tertiary_container.default.hex}})[$state $progress_current/$progress_total](bg:{{colors.tertiary_container.default.hex}} fg:{{colors.on_tertiary_container.default.hex}})[](fg:{{colors.tertiary_container.default.hex}}) "
+
+[status]
+disabled = false
+format = "[](fg:{{colors.error_container.default.hex}})[$status](bg:{{colors.error_container.default.hex}} fg:{{colors.on_error_container.default.hex}})[](fg:{{colors.error_container.default.hex}}) "
+success_symbol = ""
+not_executable_symbol = "not runnable"
+not_found_symbol = "not found"
+sigint_symbol = "stopped"
+signal_symbol = "$signal_name"
+map_symbol = true
+recognize_signal_code = true
+
+[cmd_duration]
+min_time = 2000
+format = "[ 󱦟 $duration](fg:{{colors.outline.default.hex}})"
+
+[jobs]
+format = "[ 󰒲 $number](fg:{{colors.outline.default.hex}})"
+
+[golang]
+format = "[ 󰟓 $version](fg:{{colors.outline.default.hex}})"
+version_format = "${raw}"
+
+[rust]
+format = "[ 󱘗 $version](fg:{{colors.outline.default.hex}})"
+version_format = "${raw}"
+
+[python]
+format = "[ 󰌠 $version( $virtualenv)](fg:{{colors.outline.default.hex}})"
+version_format = "${raw}"
+
+[nodejs]
+format = "[ 󰎙 $version](fg:{{colors.outline.default.hex}})"
+version_format = "${raw}"
+
+[zig]
+format = "[  $version](fg:{{colors.outline.default.hex}})"
+version_format = "${raw}"
+
+# a dot inside the branch chip when there are changes; one cheap git call
+[custom.git_dirty]
+when = "test -n \"$(git status --porcelain --ignore-submodules=dirty 2>/dev/null | head -c1)\""
+require_repo = true
+shell = ["sh"]
+format = "[ ●](bg:{{colors.surface_container_highest.default.hex}} fg:{{colors.primary.default.hex}})"
+
+# the right end of the branch chip
+[custom.git_end]
+when = true
+require_repo = true
+format = "[](fg:{{colors.surface_container_highest.default.hex}}) "

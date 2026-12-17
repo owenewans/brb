@@ -1,0 +1,15 @@
+name = "hysteria"
+version = "2.14.1"
+rev = 1
+desc = "the original hysteria2 client: brb-vpn runs one for every hysteria2 server"
+home = "https://v2.hysteria.network"
+repo = "apernet/hysteria"
+tag = "app/v{version}"
+
+src = [{ url = "https://github.com/HyNetworks/hysteria/releases/download/app/v{version}/hysteria-linux-amd64-avx", sha256 = "8e8b176cf293bf8942e5c182384c32b980f8d9286dab987d272833860a285a08", as = "hysteria" }]
+
+deps = ["glibc"]
+
+build = '''
+install -Dm755 hysteria "$DESTDIR/usr/bin/hysteria"
+'''

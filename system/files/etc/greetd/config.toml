@@ -1,0 +1,12 @@
+[terminal]
+vt = 1
+
+# at boot, go straight into niri with no password
+[initial_session]
+command = "/usr/local/bin/brb-session"
+user = "{{user}}"
+
+# you only land here if you quit niri or it crashed
+[default_session]
+command = "tuigreet --time --user {{user}} --asterisks --theme 'border=darkgray;text=gray;prompt=cyan;time=gray;action=gray;button=cyan;container=black;input=white' --cmd /usr/local/bin/brb-session"
+user = "_greeter"

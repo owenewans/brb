@@ -1,0 +1,485 @@
+diff --git a/families/ii/ShellIiPanelsImpl.qml b/families/ii/ShellIiPanelsImpl.qml
+index 8c03927..2b76882 100644
+--- a/families/ii/ShellIiPanelsImpl.qml
++++ b/families/ii/ShellIiPanelsImpl.qml
+@@ -23,9 +23,13 @@ import qs.modules.common
+ import qs.modules.common.widgets
+ import qs.modules.ii.kit
+ import qs.modules.ii.edit
++import qs.modules.brb
+ 
+ Item {
+     id: panelsRoot
++
++    DictationPill {}
++
+     readonly property bool equalizerEnabled: Config.ready
+         && (Config.options?.enabledPanels ?? []).includes("iiEqualizer")
+ 
+diff --git a/families/ii/bar/BarContent.qml b/families/ii/bar/BarContent.qml
+index 684551e..243cca9 100644
+--- a/families/ii/bar/BarContent.qml
++++ b/families/ii/bar/BarContent.qml
+@@ -12,6 +12,7 @@ import qs.modules.common.functions
+ import qs.modules.ii.pill
+ import QtQuick.Effects
+ import Qt5Compat.GraphicalEffects as GE
++import qs.modules.brb
+ 
+ Item { // Bar content region
+     id: root
+@@ -550,6 +551,9 @@ Item { // Bar content region
+         "rightSidebarButton": rightSidebarButtonComponent,
+         "tray": trayComponent,
+         "timer": timerComponent,
++        "afk": afkComponent,
++        "mic": micComponent,
++        "vpn": vpnComponent,
+         "shellUpdate": shellUpdateComponent,
+         "weather": weatherComponent,
+         "spacer": spacerComponent,
+@@ -565,6 +569,7 @@ Item { // Bar content region
+     // activeWindow/taskbar fill the edge section; resources fills only on the
+     // tightest screens. Centre pills size tightly to content, so clock does NOT
+     // fill; media fills only up to its natural width, which lets it shrink first.
++    readonly property bool _micButtonShown: ["left", "centerLeft", "center", "centerRight", "right"].some(zone => (Config.options?.material?.bar?.layout?.[zone] ?? []).includes?.("mic"))
+     readonly property string _spacerMode: Config.options?.material?.bar?.layout?.spacerMode ?? "auto"
+     function _fillWidth(id, zone) {
+         if (id === "spacer") {
+@@ -1617,6 +1622,9 @@ Item { // Bar content region
+     // renders nearest the screen edge. `spacer` is a flexible gap.
+     // The right edge zone renders RTL: the first id sits nearest the screen
+     // edge. `spacer` is a flexible gap.
++    Component { id: micComponent; MicButton { Layout.alignment: Qt.AlignVCenter } }
++    Component { id: vpnComponent; VpnButton { Layout.alignment: Qt.AlignVCenter } }
++    Component { id: afkComponent; AfkIndicator { Layout.alignment: Qt.AlignVCenter } }
+     Component { id: timerComponent; TimerIndicator { Layout.alignment: Qt.AlignVCenter } }
+     Component { id: shellUpdateComponent; ShellUpdateIndicator { Layout.alignment: Qt.AlignVCenter } }
+     Component {
+@@ -1747,7 +1755,7 @@ Item { // Bar content region
+                     }
+                 }
+                 Revealer {
+-                    reveal: Audio.micMuted
++                    reveal: Audio.micMuted && !root._micButtonShown
+                     Layout.fillHeight: true
+                     Layout.rightMargin: reveal ? indicatorsRowLayout.realSpacing : 0
+                     Behavior on Layout.rightMargin {
+diff --git a/families/ii/bar/BarModules.qml b/families/ii/bar/BarModules.qml
+index ca705a6..d97c0d5 100644
+--- a/families/ii/bar/BarModules.qml
++++ b/families/ii/bar/BarModules.qml
+@@ -26,15 +26,15 @@ Singleton {
+     // ─── Classic (five zones) ───────────────────────────────────────────
+     readonly property var classicZones: ["left", "centerLeft", "center", "centerRight", "right"]
+     readonly property var classicDefaults: ({
+-        left: ["leftSidebarButton", "activeWindow"],
++        left: ["leftSidebarButton", "afk", "activeWindow"],
+         centerLeft: ["resources", "media"],
+         center: ["workspaces"],
+         centerRight: ["clock", "utilButtons", "battery"],
+-        right: ["rightSidebarButton", "tray", "timer", "shellUpdate", "spacer", "weather"],
++        right: ["rightSidebarButton", "vpn", "mic", "tray", "timer", "shellUpdate", "spacer", "weather"],
+     })
+     readonly property var classicKnownIds: [
+         "leftSidebarButton", "activeWindow", "resources", "media", "workspaces",
+-        "clock", "utilButtons", "battery", "rightSidebarButton", "tray", "timer", "shellUpdate", "spacer", "weather"
++        "clock", "utilButtons", "battery", "rightSidebarButton", "tray", "timer", "shellUpdate", "spacer", "weather", "afk", "mic", "vpn"
+     ]
+     readonly property bool classicMigrated: Config.options?.material?.bar?.layout?.migrated === true
+ 
+@@ -45,7 +45,7 @@ Singleton {
+             resources: "memory", media: "music_note", workspaces: "workspaces", clock: "schedule",
+             utilButtons: "build", battery: "battery_full", rightSidebarButton: "call_to_action",
+             tray: "shelf_auto_hide", timer: "timer", shellUpdate: "system_update", spacer: "space_bar",
+-            weather: "cloud" })[id] || "widgets"
++            weather: "cloud", afk: "neurology", mic: "mic", vpn: "vpn_lock" })[id] || "widgets"
+     }
+     function classicLabel(id) {
+         if (id === "activeWindow" && (Config.options?.material?.bar?.modules?.taskbar ?? false))
+@@ -55,7 +55,7 @@ Singleton {
+             workspaces: Translation.tr("Workspaces"), clock: Translation.tr("Clock"), utilButtons: Translation.tr("Utility buttons"),
+             battery: Translation.tr("Battery"), rightSidebarButton: Translation.tr("Right sidebar"), tray: Translation.tr("System tray"),
+             timer: Translation.tr("Timer"), shellUpdate: Translation.tr("Shell update"), spacer: Translation.tr("Flexible spacer"),
+-            weather: Translation.tr("Weather") })[id] || id
++            weather: Translation.tr("Weather"), afk: "afk", mic: Translation.tr("Microphone"), vpn: "VPN" })[id] || id
+     }
+     function classicZoneLabel(z) {
+         return ({ left: Translation.tr("Left edge"), centerLeft: Translation.tr("Center left"),
+@@ -87,6 +87,8 @@ Singleton {
+         { id: "rightSidebarButton", name: Translation.tr("Right Sidebar Button"), icon: "right_panel_open",
+             description: Translation.tr("Click: Right Sidebar") },
+         { id: "workspaces", name: Translation.tr("Workspaces"), icon: "steppers" },
++        { id: "afkMoon", name: "afk", icon: "neurology",
++            description: "Click: afk" },
+         { id: "weatherBar", name: Translation.tr("Weather"), icon: "flare" },
+         { id: "media", name: Translation.tr("Media"), icon: "music_note" },
+         { id: "resources", name: Translation.tr("Resources"), icon: "monitoring" },
+diff --git a/families/ii/bar/BarTaskbarButton.qml b/families/ii/bar/BarTaskbarButton.qml
+index b065c92..9dde6f8 100644
+--- a/families/ii/bar/BarTaskbarButton.qml
++++ b/families/ii/bar/BarTaskbarButton.qml
+@@ -318,6 +318,8 @@ RippleButton {
+                 anchors.centerIn: parent
+                 active: !root.isSeparator
+                 sourceComponent: IconImage {
++                    layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                    layer.effect: AppTintEffect {}
+                     id: taskbarIcon
+                     property string iconName: {
+                         const appId = root.appEntry?.originalAppId ?? root.appEntry?.appId ?? "";
+diff --git a/families/ii/bar/BarTaskbarWindowPreview.qml b/families/ii/bar/BarTaskbarWindowPreview.qml
+index 78d8b13..344a9b2 100644
+--- a/families/ii/bar/BarTaskbarWindowPreview.qml
++++ b/families/ii/bar/BarTaskbarWindowPreview.qml
+@@ -56,6 +56,8 @@ Button {
+             spacing: 6
+ 
+             IconImage {
++                layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                layer.effect: AppTintEffect {}
+                 id: appIcon
+                 Layout.alignment: Qt.AlignVCenter
+                 source: {
+@@ -170,6 +172,8 @@ Button {
+             }
+ 
+             IconImage {
++                layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                layer.effect: AppTintEffect {}
+                 anchors.centerIn: parent
+                 source: appIcon.source
+                 implicitSize: Math.min(48, parent.width * 0.4)
+diff --git a/families/ii/bar/SysTrayItem.qml b/families/ii/bar/SysTrayItem.qml
+index 1530021..80bd898 100644
+--- a/families/ii/bar/SysTrayItem.qml
++++ b/families/ii/bar/SysTrayItem.qml
+@@ -98,6 +98,8 @@ MouseArea {
+     }
+ 
+     IconImage {
++        layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++        layer.effect: AppTintEffect {}
+         id: trayIcon
+         visible: !(Config.options?.material?.bar?.tray?.monochromeIcons ?? false)
+         source: root.item?.icon ?? ""
+diff --git a/families/ii/bar/Workspaces.qml b/families/ii/bar/Workspaces.qml
+index d646565..7b8f224 100644
+--- a/families/ii/bar/Workspaces.qml
++++ b/families/ii/bar/Workspaces.qml
+@@ -641,6 +641,8 @@ Item {
+                             1 : workspaceButtonBackground.biggestWindow ? workspaceIconOpacityShrinked : 0
+                             visible: opacity > 0
+                         IconImage {
++                            layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                            layer.effect: AppTintEffect {}
+                             id: mainAppIcon
+                             anchors.bottom: parent.bottom
+                             anchors.right: parent.right
+@@ -831,6 +833,8 @@ Item {
+                         visible: true
+ 
+                         IconImage {
++                            layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                            layer.effect: AppTintEffect {}
+                             id: columnAppIcon
+                             anchors.centerIn: parent
+                             source: parent.parent.appIconSource
+diff --git a/families/ii/barM3/ActiveWindow.qml b/families/ii/barM3/ActiveWindow.qml
+index c9ffb11..6261acd 100644
+--- a/families/ii/barM3/ActiveWindow.qml
++++ b/families/ii/barM3/ActiveWindow.qml
+@@ -40,6 +40,8 @@ Item {
+             implicitWidth: 32
+             implicitHeight: 32
+             IconImage {
++                layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                layer.effect: AppTintEffect {}
+                 anchors.centerIn: parent
+                 visible: root.appId.length > 0
+                 implicitSize: 22
+diff --git a/families/ii/barM3/AfkMoon.qml b/families/ii/barM3/AfkMoon.qml
+new file mode 100644
+index 0000000..ec4dfa9
+--- /dev/null
++++ b/families/ii/barM3/AfkMoon.qml
+@@ -0,0 +1,13 @@
++import QtQuick
++import qs.modules.brb
++import qs.modules.common
++import qs.modules.common.m3
++
++AfkIndicator {
++    property bool vertical: false
++    readonly property bool pill: Config.options.material.bar.m3.cornerStyle === 3
++    chipHeight: 32
++    restColor: pill ? M3Palette.pillInk("leftSidebarButton") : Appearance.colors.colPrimary
++    restFill: pill ? M3Palette.primaryContainer : "transparent"
++    restFillHover: pill ? M3Palette.primaryContainerHover : Appearance.colInkHover
++}
+diff --git a/families/ii/barM3/BarContent.qml b/families/ii/barM3/BarContent.qml
+index fcbc507..8fac3ae 100644
+--- a/families/ii/barM3/BarContent.qml
++++ b/families/ii/barM3/BarContent.qml
+@@ -214,6 +214,7 @@ Item {
+     function shouldPaintMaterialPill(name) {
+         if (!root.isMaterial || !root.showBackground) return false
+         if (root.groupStyle === "transparent") return false
++        if (name === "afkMoon") return false // it is a pill of its own
+         if (root.groupStyle === "separated") return name !== "divisor"
+ 
+         // Preserve the Material hierarchy in joined mode: the section keeps
+diff --git a/families/ii/sidebarLeft/SidebarLeft.qml b/families/ii/sidebarLeft/SidebarLeft.qml
+index 392efb0..f7c5591 100644
+--- a/families/ii/sidebarLeft/SidebarLeft.qml
++++ b/families/ii/sidebarLeft/SidebarLeft.qml
+@@ -6,6 +6,7 @@ import qs.modules.ii.sidebar
+ import qs.modules.ii.sidebarLeft
+ import QtQuick
+ import Quickshell
++import qs.modules.brb
+ 
+ Scope {
+     id: root
+@@ -38,7 +39,7 @@ Scope {
+         sourceComponent: FloatingWindow {
+             id: aiChatWindow
+             visible: true
+-            title: "iNiR AI Chat"
++            title: "afk"
+             implicitWidth: 520
+             implicitHeight: 780
+             minimumSize: Qt.size(380, 400)
+@@ -49,7 +50,8 @@ Scope {
+                     GlobalStates.aiChatDetached = false
+             }
+ 
+-            AiChat {
++            AfkChat {
++                detached: true
+                 anchors.fill: parent
+                 anchors.margins: 8
+             }
+diff --git a/families/ii/sidebarLeft/SidebarLeftContent.qml b/families/ii/sidebarLeft/SidebarLeftContent.qml
+index 3af010d..15443a4 100644
+--- a/families/ii/sidebarLeft/SidebarLeftContent.qml
++++ b/families/ii/sidebarLeft/SidebarLeftContent.qml
+@@ -20,6 +20,7 @@ import Quickshell
+ import Quickshell.Io
+ import QtQuick.Effects
+ import Qt5Compat.GraphicalEffects as GE
++import qs.modules.brb
+ 
+ Item {
+     id: root
+@@ -36,7 +37,7 @@ Item {
+     property bool geometryPreviewActive: false
+     property string outerSizeMode: "full"
+ 
+-    property bool aiChatEnabled: (Config.options?.policies?.ai ?? 0) !== 0
++    property bool aiChatEnabled: true
+     property bool translatorEnabled: (Config.options?.translator?.enable ?? false)
+     property bool animeEnabled: (Config.options?.policies?.weeb ?? 0) !== 0
+     property bool animeCloset: (Config.options?.policies?.weeb ?? 0) === 2
+@@ -231,7 +232,7 @@ Item {
+     property var tabButtonList: {
+         const result = []
+         if (root.widgetsEnabled) result.push({ id: "widgets", icon: "widgets", name: Translation.tr("Widgets") })
+-        if (root.aiChatEnabled) result.push({ id: "ai", icon: "neurology", name: Translation.tr("Intelligence") })
++        if (root.aiChatEnabled) result.push({ id: "ai", icon: "neurology", name: "afk" })
+         if (root.translatorEnabled) result.push({ id: "translator", icon: "translate", name: Translation.tr("Translator") })
+         if (root.animeEnabled && !root.animeCloset) result.push({ id: "anime", icon: "bookmark_heart", name: Translation.tr("Anime") })
+         if (root.animeScheduleEnabled) result.push({ id: "animeSchedule", icon: "calendar_month", name: Translation.tr("Schedule") })
+@@ -279,10 +280,17 @@ Item {
+         if (index >= 0 && swipeView.currentIndex !== index) swipeView.currentIndex = index
+     }
+ 
+-    function ensureActiveTabReady(): void {
+-        if (!GlobalStates.sidebarLeftOpen) return
+-        const currentTab = root.tabButtonList[swipeView.currentIndex]
+-        if (currentTab?.id === "ai") Ai.ensureInitialized()
++    function ensureActiveTabReady(): void {}
++    Connections {
++        target: Afk
++        function onTabWantedChanged(): void { root.showAfk() }
++    }
++    function showAfk(): void {
++        if (!Afk.tabWanted) return
++        Afk.tabWanted = false
++        root.closeWebApp()
++        root.selectedTabId = "ai"
++        root.syncSelectedTabIndex()
+     }
+ 
+     function applyDevDestination(): void {
+@@ -307,6 +315,7 @@ Item {
+         if (GlobalStates.sidebarLeftOpen) root._tryRestoreLastPlugin()
+         Qt.callLater(() => {
+             root.selectedTabId = root.tabButtonList[swipeView.currentIndex]?.id ?? ""
++            root.showAfk()
+         })
+     }
+     Connections {
+@@ -830,7 +839,7 @@ Item {
+         }
+ 
+         Component { id: widgetsComp; WidgetsView {} }
+-        Component { id: aiChatComp; AiChat {} }
++        Component { id: aiChatComp; AfkChat {} }
+         Component { id: translatorComp; Translator {} }
+         Component { id: animeComp; Anime {} }
+         Component { id: animeScheduleComp; AnimeScheduleView {} }
+diff --git a/families/ii/sidebarLeft/aiChat/MessageCodeBlock.qml b/families/ii/sidebarLeft/aiChat/MessageCodeBlock.qml
+index fb20234..4fdae4f 100644
+--- a/families/ii/sidebarLeft/aiChat/MessageCodeBlock.qml
++++ b/families/ii/sidebarLeft/aiChat/MessageCodeBlock.qml
+@@ -197,7 +197,7 @@ ColumnLayout {
+                     Layout.fillWidth: true
+                     Layout.minimumWidth: 0
+                     // Layout.fillHeight: true
+-                    implicitHeight: codeTextArea.implicitHeight + 1
++                    implicitHeight: codeTextArea.implicitHeight + (codeTextArea.implicitWidth > width ? 12 : 1) // the scrollbar gets its own line
+                     contentWidth: codeTextArea.width - 1
+                     // contentHeight: codeTextArea.contentHeight
+                     clip: true
+diff --git a/families/ii/sidebarRight/quickToggles/AndroidQuickPanel.qml b/families/ii/sidebarRight/quickToggles/AndroidQuickPanel.qml
+index 3907f44..cf9ceef 100644
+--- a/families/ii/sidebarRight/quickToggles/AndroidQuickPanel.qml
++++ b/families/ii/sidebarRight/quickToggles/AndroidQuickPanel.qml
+@@ -29,7 +29,7 @@ AbstractQuickPanel {
+     readonly property real baseCellHeight: 56
+ 
+     // Toggles
+-    readonly property list<string> availableToggleTypes: ["network", "hotspot", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "voiceSearch", "antiFlashbang"]
++    readonly property list<string> availableToggleTypes: ["network", "hotspot", "bluetooth", "vpn", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "voiceSearch", "antiFlashbang"]
+     readonly property int columns: Config.options?.material?.sidebar?.quickToggles?.android?.columns ?? 4
+     readonly property list<var> toggles: Config.ready ? (Config.options?.material?.sidebar?.quickToggles?.android?.toggles ?? []) : []
+     readonly property list<var> toggleRows: toggleRowsForList(toggles)
+diff --git a/families/ii/sidebarRight/quickToggles/androidStyle/AndroidQuickToggleButton.qml b/families/ii/sidebarRight/quickToggles/androidStyle/AndroidQuickToggleButton.qml
+index bea66cc..6f2b1c5 100644
+--- a/families/ii/sidebarRight/quickToggles/androidStyle/AndroidQuickToggleButton.qml
++++ b/families/ii/sidebarRight/quickToggles/androidStyle/AndroidQuickToggleButton.qml
+@@ -175,13 +175,44 @@ GroupButton {
+         }
+ 
+         MaterialSymbol {
+-            anchors.centerIn: parent
++            id: toggleIcon
++            anchors.verticalCenter: parent.verticalCenter
++            x: root.expandedSize ? 12 : (parent.width - width) / 2
+             fill: root.toggled ? 1 : 0
+             animateFill: true
+             iconSize: 24
+             color: root.colIcon
+             text: root.buttonIcon
+         }
++        // A wide one says what it is, as in end-4.
++        Column {
++            visible: root.expandedSize
++            anchors {
++                left: toggleIcon.right
++                right: parent.right
++                verticalCenter: parent.verticalCenter
++                leftMargin: 10
++                rightMargin: 8
++            }
++            spacing: -1
++            StyledText {
++                width: parent.width
++                elide: Text.ElideRight
++                font.pixelSize: Appearance.font.pixelSize.smallie
++                font.weight: Font.DemiBold
++                color: root.colText
++                text: root.name
++            }
++            StyledText {
++                width: parent.width
++                visible: text.length > 0
++                elide: Text.ElideRight
++                font.pixelSize: Appearance.font.pixelSize.smaller
++                color: root.colText
++                opacity: 0.8
++                text: root.statusText
++            }
++        }
+     }
+ 
+     MouseArea { // Blocking MouseArea for edit interactions
+diff --git a/families/ii/sidebarRight/quickToggles/androidStyle/AndroidToggleDelegateChooser.qml b/families/ii/sidebarRight/quickToggles/androidStyle/AndroidToggleDelegateChooser.qml
+index 0bdbac2..398128e 100644
+--- a/families/ii/sidebarRight/quickToggles/androidStyle/AndroidToggleDelegateChooser.qml
++++ b/families/ii/sidebarRight/quickToggles/androidStyle/AndroidToggleDelegateChooser.qml
+@@ -82,6 +82,19 @@ DelegateChooser {
+         cellSize: modelData.size
+     } }
+ 
++    DelegateChoice { roleValue: "vpn"; AndroidVpnToggle {
++        required property int index
++        required property var modelData
++        buttonIndex: root.startingIndex + index
++        buttonData: modelData
++        editMode: root.editMode
++        expandedSize: modelData.size > 1
++        baseCellWidth: root.baseCellWidth
++        baseCellHeight: root.baseCellHeight
++        cellSpacing: root.spacing
++        cellSize: modelData.size
++    } }
++
+     DelegateChoice { roleValue: "easyEffects"; AndroidEasyEffectsToggle {
+         required property int index
+         required property var modelData
+diff --git a/families/ii/sidebarRight/quickToggles/androidStyle/AndroidVpnToggle.qml b/families/ii/sidebarRight/quickToggles/androidStyle/AndroidVpnToggle.qml
+new file mode 100644
+index 0000000..95d6fea
+--- /dev/null
++++ b/families/ii/sidebarRight/quickToggles/androidStyle/AndroidVpnToggle.qml
+@@ -0,0 +1,17 @@
++import qs.modules.common.widgets
++import qs.services
++import QtQuick
++
++AndroidQuickToggleButton {
++    id: root
++
++    name: "VPN"
++    statusText: Vpn.connected ? Vpn.activeName : Vpn.blocked ? Translation.tr("Blocked") : Translation.tr("Off")
++    toggled: Vpn.connected
++    buttonIcon: Vpn.blocked ? "gpp_maybe" : Vpn.connected ? "vpn_lock" : "vpn_key_off"
++    mainAction: () => { if (!Vpn.busy) Vpn.toggle() }
++
++    StyledToolTip {
++        text: Vpn.errorText || (Vpn.connected ? Vpn.activeName : Translation.tr("VPN is off"))
++    }
++}
+diff --git a/families/ii/sidebarRight/quickToggles/androidStyle/qmldir b/families/ii/sidebarRight/quickToggles/androidStyle/qmldir
+index d89fef1..91f9830 100644
+--- a/families/ii/sidebarRight/quickToggles/androidStyle/qmldir
++++ b/families/ii/sidebarRight/quickToggles/androidStyle/qmldir
+@@ -20,3 +20,4 @@ AndroidQuickToggleButton 1.0 AndroidQuickToggleButton.qml
+ AndroidScreenSnipToggle 1.0 AndroidScreenSnipToggle.qml
+ AndroidToggleDelegateChooser 1.0 AndroidToggleDelegateChooser.qml
+ AndroidVoiceSearch 1.0 AndroidVoiceSearch.qml
++AndroidVpnToggle 1.0 AndroidVpnToggle.qml
+diff --git a/families/ii/sidebarRight/screenTime/ScreenTimeWidget.qml b/families/ii/sidebarRight/screenTime/ScreenTimeWidget.qml
+index e686c7f..24d5e70 100644
+--- a/families/ii/sidebarRight/screenTime/ScreenTimeWidget.qml
++++ b/families/ii/sidebarRight/screenTime/ScreenTimeWidget.qml
+@@ -415,6 +415,8 @@ Item {
+                                 spacing: 8
+ 
+                                 SmartAppIcon {
++                                    layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                                    layer.effect: AppTintEffect {}
+                                     icon: AppSearch.guessIcon(
+                                         (modelData.name || "").toLowerCase()
+                                         || (modelData.originalId && modelData.originalId !== modelData.id ? modelData.originalId : "")
+@@ -501,6 +503,8 @@ Item {
+                                 spacing: 8
+ 
+                                 SmartAppIcon {
++                                    layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                                    layer.effect: AppTintEffect {}
+                                     icon: AppSearch.guessIcon(
+                                         (modelData.name || "").toLowerCase()
+                                         || (modelData.originalId && modelData.originalId !== modelData.id ? modelData.originalId : "")

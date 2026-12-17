@@ -1,0 +1,5 @@
+#!/bin/sh
+# the tunnel: sing-box and the hysteria clients, kept running for you. it stays idle while the vpn is off;
+# the bar and `brb-vpn` talk to it through /run/brb-vpn/ctl.sock
+exec 2>&1
+exec /usr/bin/brb-vpn run --user {{user}}

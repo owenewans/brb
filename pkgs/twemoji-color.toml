@@ -1,0 +1,13 @@
+name = "twemoji-color"
+version = "17.0.2"
+rev = 1
+desc = "Twitter's colour emoji as bitmaps: void ships the svg version, which kitty and qt cannot draw"
+home = "https://github.com/jdecked/twemoji"
+repo = "JoeBlakeB/ttf-twemoji-aur"
+tag = "{version}"
+
+src = [{ url = "https://github.com/JoeBlakeB/ttf-twemoji-aur/releases/download/{version}/Twemoji-{version}.ttf", sha256 = "795b1c0fb2b89e9341826aa36fdee6510edcdee2ad6226e0d386130ab0ea2910", as = "twemoji.ttf" }]
+
+build = '''
+install -Dm644 twemoji.ttf "$DESTDIR/usr/share/fonts/twemoji/twemoji.ttf"
+'''

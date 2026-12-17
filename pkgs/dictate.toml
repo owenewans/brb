@@ -1,0 +1,15 @@
+name = "dictate"
+version = "1.0"
+rev = 1
+desc = "speech to text on this machine, for the dictation button of the shell"
+home = "https://github.com/owenewans/brb"
+# the source is speech/ in this repo; the model is not in the package: the installer puts it in /usr/share/brb/speech
+
+deps = ["onnxruntime", "pulseaudio-utils", "wl-clipboard", "wtype"]
+needs = ["go", "base-devel"]
+
+build = '''
+cd "${PKG%/pkgs/*}/speech"
+export GOFLAGS='-mod=vendor -trimpath' CGO_ENABLED=1
+go build -ldflags '-s -w' -o "$DESTDIR/usr/bin/dictate" .
+'''

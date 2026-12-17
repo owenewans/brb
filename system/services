@@ -1,0 +1,17 @@
+# the services that are enabled. `brb system` disables anything not listed here
+udevd
+dbus            # it also starts elogind; a separate elogind service fights with it
+polkitd
+turnstiled      # your services from ~/.config/service
+brb-login       # greetd that waits for elogind, then goes straight to niri
+agetty-tty2     # spare console, ctrl+alt+f2
+NetworkManager
+chronyd
+bluetoothd
+sshd
+cronie
+socklog-unix    # logs: svlogtail
+nanoklogd
+zramen
+power-profiles-daemon   # the power mode in quick settings
+brb-vpn         # the vpn button: sing-box and hysteria, idle while it is off

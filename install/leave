@@ -1,0 +1,52 @@
+# in the backup, but not restored on the new system: these are parts of the
+# old desktop, or the configs in home/ replace them
+./.config/hypr
+./.config/hypr.rice-bak
+./.config/hyprland-preview-share-picker
+./.config/illogical-impulse
+./.config/quickshell
+./.config/dms
+./.config/dfiles
+./.config/mango
+./.config/matugen
+./.config/theme
+./.config/wlogout
+./.config/foot
+./.config/rio
+./.config/fuzzel
+./.config/Kvantum
+./.config/darklyrc
+./.config/kdeglobals
+./.config/kde-material-you-colors
+./.config/konsolerc
+./.config/mozilla
+./.config/fish
+./.config/kitty
+./.config/gtk-3.0
+./.config/gtk-4.0
+./.config/qt5ct
+./.config/qt6ct
+./.config/mimeapps.list
+./.config/starship.toml
+./.config/xdg-desktop-portal
+./.config/xdg-desktop-portal-wlr
+./.config/environment.d
+./.config/service/ydotoold
+./.config/service/*/supervise
+./.local/share/hyprland
+./.local/share/baloo
+./.local/share/kde-material-you-colors
+./.local/share/konsole
+./.local/share/color-schemes
+./.local/share/applications/afk.desktop
+./.local/share/applications/mimeinfo.cache
+./.local/state/quickshell
+./.local/state/dms
+./.local/state/wireplumber
+# afk is now a package with a patch for the panel. once you merge the patch into main, bring the links back
+./.local/bin/afk
+./.local/bin/afkd
+./.local/bin/afk-gui
+# built against arch's libraries; void has its own
+./.local/bin/wayvnc
+./.local/bin/bunx

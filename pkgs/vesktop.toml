@@ -1,0 +1,22 @@
+name = "vesktop"
+version = "1.7.2"
+rev = 1
+desc = "Discord with Vencord, and screen sharing with sound"
+home = "https://github.com/Vencord/Vesktop"
+repo = "Vencord/Vesktop"
+
+src = [{ url = "https://github.com/Vencord/Vesktop/releases/download/v{version}/vesktop_{version}_amd64.deb", sha256 = "a7cf16d453d26d3401350c27b8d34d8e35a0af68027df95139750b8b7c9e3df9", as = "vesktop.deb" }]
+
+deps = ["gtk+3", "nss", "libnotify", "alsa-lib", "libgbm", "xdg-utils"]
+needs = ["base-devel"]
+
+build = '''
+ar p vesktop.deb "$(ar t vesktop.deb | grep '^data.tar')" >data.tar
+tar -xf data.tar
+mkdir -p "$DESTDIR/usr/lib" "$DESTDIR/usr/bin"
+cp -a opt/Vesktop "$DESTDIR/usr/lib/vesktop"
+cp -a usr/share "$DESTDIR/usr/share"
+rm -rf "$DESTDIR/usr/share/doc"
+ln -s ../lib/vesktop/vesktop "$DESTDIR/usr/bin/vesktop"
+sed -i 's|^Exec=[^ ]*|Exec=vesktop|' "$DESTDIR"/usr/share/applications/*.desktop
+'''

@@ -1,0 +1,13 @@
+name = "jetbrains-mono-nerd"
+version = "3.5.1"
+rev = 1
+desc = "JetBrainsMono Nerd Font, one family instead of the whole multi-gigabyte nerd-fonts-ttf"
+home = "https://www.nerdfonts.com"
+repo = "ryanoasis/nerd-fonts"
+
+src = [{ url = "https://github.com/ryanoasis/nerd-fonts/releases/download/v{version}/JetBrainsMono.tar.xz", sha256 = "04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf" }]
+
+build = '''
+mkdir -p "$DESTDIR/usr/share/fonts/TTF"
+cp JetBrainsMonoNerdFont-*.ttf JetBrainsMonoNerdFontMono-*.ttf "$DESTDIR/usr/share/fonts/TTF/"
+'''

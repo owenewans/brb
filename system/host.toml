@@ -1,0 +1,7 @@
+# what makes this machine different from any other
+hostname = "brb"
+user = "owenewans"
+timezone = "UTC"          # as it is now
+lang = "en_US.UTF-8"      # programs in English
+time = "en_GB.UTF-8"      # English dates in 24 hours, weeks that start on Monday
+cmdline = "rw quiet loglevel=3 rd.udev.log_level=3 nowatchdog nvidia_drm.modeset=1 nvidia_drm.fbdev=1"
