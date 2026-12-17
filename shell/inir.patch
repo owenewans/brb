@@ -35,7 +35,7 @@ index 0000000..bfa3b9b
 +    brightness: 0.04
 +}
 diff --git a/modules/common/widgets/NotificationAppIcon.qml b/modules/common/widgets/NotificationAppIcon.qml
-index cdaf021..2d45945 100644
+index cdaf021..3f990ef 100644
 --- a/modules/common/widgets/NotificationAppIcon.qml
 +++ b/modules/common/widgets/NotificationAppIcon.qml
 @@ -1,4 +1,5 @@
@@ -44,6 +44,24 @@ index cdaf021..2d45945 100644
  import qs.modules.common.functions
  import Qt5Compat.GraphicalEffects
  import QtQuick
+@@ -50,7 +51,7 @@ MaterialShape { // App icon
+ 
+     color: Appearance.zzzEverywhere
+         ? (isUrgent ? Appearance.zzz.secondary : Appearance.zzz.paperAlt)
+-        : isUrgent ? Appearance.colors.colPrimaryContainer : "transparent"
++        : isUrgent ? Appearance.colors.colError : "transparent"
+     Loader {
+         id: materialSymbolLoader
+         // Icon-theme hints such as notify-send's `-i camera-photo` are not
+@@ -68,7 +69,7 @@ MaterialShape { // App icon
+             anchors.fill: parent
+             color: Appearance.zzzEverywhere
+                 ? (isUrgent ? Appearance.zzz.inkOnSecondary : Appearance.zzz.ink)
+-                : isUrgent ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSecondaryContainer
++                : isUrgent ? Appearance.colors.colOnError : Appearance.colors.colOnSecondaryContainer
+             iconSize: root.materialIconSize
+             horizontalAlignment: Text.AlignHCenter
+             verticalAlignment: Text.AlignVCenter
 @@ -80,6 +81,8 @@ MaterialShape { // App icon
              && root.effectiveAppIcon != ""
          anchors.centerIn: parent
@@ -63,21 +81,31 @@ index cdaf021..2d45945 100644
                      asynchronous: true
                      source: Quickshell.iconPath(root.badgeAppIcon, "image-missing")
 diff --git a/modules/common/widgets/NotificationGroup.qml b/modules/common/widgets/NotificationGroup.qml
-index b6224d5..6f19777 100644
+index b6224d5..448bea6 100644
 --- a/modules/common/widgets/NotificationGroup.qml
 +++ b/modules/common/widgets/NotificationGroup.qml
-@@ -178,12 +178,13 @@ MouseArea { // Notification group area
+@@ -168,6 +168,8 @@ MouseArea { // Notification group area
+             : Appearance.angelEverywhere ? (popup ? "transparent" : Appearance.angel.colGlassCard)
+             : Appearance.inirEverywhere ? (popup ? Appearance.inir.colLayer2 : Appearance.inir.colLayer1)
+             : Appearance.auroraEverywhere ? "transparent"
++            // brb: something that needs you now is red, at a glance
++            : root.notificationGroup?.hasCritical ? ColorUtils.mix(Appearance.colors.colErrorContainer, Appearance.colors.colLayer2, 0.45)
+             : (popup ? ColorUtils.applyAlpha(Appearance.colors.colLayer2, 1 - Appearance.backgroundTransparency)
+                      : Appearance.colors.colLayer2)
+ 
+@@ -178,12 +180,14 @@ MouseArea { // Notification group area
          border.width: Appearance.regaliaEverywhere ? 0
              : Appearance.zzzEverywhere ? 0
              : Appearance.angelEverywhere ? Appearance.angel.cardBorderWidth
 -            : (Appearance.inirEverywhere || (Appearance.auroraEverywhere && popup)) ? 1 : 0
-+            : (Appearance.inirEverywhere || popup) ? 1 : 0
++            : (Appearance.inirEverywhere || popup || root.notificationGroup?.hasCritical) ? 1 : 0
          border.color: Appearance.regaliaEverywhere ? "transparent"
              : Appearance.zzzEverywhere ? Appearance.zzz.hairlineStrong
              : Appearance.angelEverywhere ? Appearance.angel.colBorder
              : Appearance.inirEverywhere ? Appearance.inir.colBorder
 -            : Appearance.auroraEverywhere ? Appearance.aurora.colTooltipBorder : "transparent"
 +            : Appearance.auroraEverywhere ? Appearance.aurora.colTooltipBorder
++            : root.notificationGroup?.hasCritical ? ColorUtils.applyAlpha(Appearance.colors.colError, 0.6)
 +            : popup ? Appearance.colors.colLayer0Border : "transparent"
          RegaliaPlate {
              anchors.fill: parent
