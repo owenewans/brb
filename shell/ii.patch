@@ -16,8 +16,31 @@ index 8c03927..2b76882 100644
      readonly property bool equalizerEnabled: Config.ready
          && (Config.options?.enabledPanels ?? []).includes("iiEqualizer")
  
+diff --git a/families/ii/bar/ActiveWindow.qml b/families/ii/bar/ActiveWindow.qml
+index 5a944f8..f2b7481 100644
+--- a/families/ii/bar/ActiveWindow.qml
++++ b/families/ii/bar/ActiveWindow.qml
+@@ -2,6 +2,7 @@ import qs.services
+ import qs.modules.common
+ import qs.modules.common.widgets
+ import QtQuick
++import Quickshell
+ import Quickshell.Wayland
+ 
+ Item {
+@@ -21,7 +22,9 @@ Item {
+         return s.slice(0, maxLen - 3) + "..."
+     }
+ 
+-    property string displayAppName: shortenText(root.focusedAppId || Translation.tr("Desktop"), 40)
++    // the app's own name ("Files"), not its id ("org.gnome.Nautilus")
++    readonly property string focusedAppName: root.focusedAppId ? (DesktopEntries.heuristicLookup(root.focusedAppId)?.name || root.focusedAppId) : ""
++    property string displayAppName: shortenText(root.focusedAppName || Translation.tr("Desktop"), 40)
+     property string displayTitle: shortenText(root.focusedWindow?.title ||
+         (CompositorService.isJay ? Translation.tr("Desktop") : `${Translation.tr("Workspace")} ${CompositorService.isNiri ? NiriService.getCurrentWorkspaceNumber() : 1}`), 80)
+ 
 diff --git a/families/ii/bar/BarContent.qml b/families/ii/bar/BarContent.qml
-index 684551e..243cca9 100644
+index 684551e..74e0715 100644
 --- a/families/ii/bar/BarContent.qml
 +++ b/families/ii/bar/BarContent.qml
 @@ -12,6 +12,7 @@ import qs.modules.common.functions
@@ -28,7 +51,17 @@ index 684551e..243cca9 100644
  
  Item { // Bar content region
      id: root
-@@ -550,6 +551,9 @@ Item { // Bar content region
+@@ -527,7 +528,8 @@ Item { // Bar content region
+         if (!root._moduleVisible(id)) return false;
+         if (id === "activeWindow")
+             return root.taskbarEnabled || root.useShortenedForm === 0;
+-        if (id === "media") return root.useShortenedForm < 2;
++        // nothing playing: no "No media" in the bar
++        if (id === "media") return root.useShortenedForm < 2 && (MprisController.activePlayer ?? null) !== null;
+         if (id === "utilButtons") return (Config.options?.material?.bar?.verbose ?? true) && root.useShortenedForm === 0;
+         if (id === "battery") return root.useShortenedForm < 2 && Battery.available;
+         if (id === "weather") return Config.options?.weather?.enable ?? false;
+@@ -550,6 +552,9 @@ Item { // Bar content region
          "rightSidebarButton": rightSidebarButtonComponent,
          "tray": trayComponent,
          "timer": timerComponent,
@@ -38,7 +71,7 @@ index 684551e..243cca9 100644
          "shellUpdate": shellUpdateComponent,
          "weather": weatherComponent,
          "spacer": spacerComponent,
-@@ -565,6 +569,7 @@ Item { // Bar content region
+@@ -565,6 +570,7 @@ Item { // Bar content region
      // activeWindow/taskbar fill the edge section; resources fills only on the
      // tightest screens. Centre pills size tightly to content, so clock does NOT
      // fill; media fills only up to its natural width, which lets it shrink first.
@@ -46,7 +79,7 @@ index 684551e..243cca9 100644
      readonly property string _spacerMode: Config.options?.material?.bar?.layout?.spacerMode ?? "auto"
      function _fillWidth(id, zone) {
          if (id === "spacer") {
-@@ -1617,6 +1622,9 @@ Item { // Bar content region
+@@ -1617,6 +1623,9 @@ Item { // Bar content region
      // renders nearest the screen edge. `spacer` is a flexible gap.
      // The right edge zone renders RTL: the first id sits nearest the screen
      // edge. `spacer` is a flexible gap.
@@ -56,7 +89,7 @@ index 684551e..243cca9 100644
      Component { id: timerComponent; TimerIndicator { Layout.alignment: Qt.AlignVCenter } }
      Component { id: shellUpdateComponent; ShellUpdateIndicator { Layout.alignment: Qt.AlignVCenter } }
      Component {
-@@ -1747,7 +1755,7 @@ Item { // Bar content region
+@@ -1747,7 +1756,7 @@ Item { // Bar content region
                      }
                  }
                  Revealer {
@@ -150,6 +183,29 @@ index 78d8b13..344a9b2 100644
                  anchors.centerIn: parent
                  source: appIcon.source
                  implicitSize: Math.min(48, parent.width * 0.4)
+diff --git a/families/ii/bar/Resources.qml b/families/ii/bar/Resources.qml
+index e654267..fa7c768 100644
+--- a/families/ii/bar/Resources.qml
++++ b/families/ii/bar/Resources.qml
+@@ -32,7 +32,8 @@ MouseArea {
+         Resource {
+             iconName: "thermostat"
+             percentage: ResourceUsage.tempPercentage
+-            shown: (Config.options?.material?.bar?.resources?.showTempIndicator ?? true) &&
++            // a machine without a sensor (a virtual one) would show a lasting 0
++            shown: ResourceUsage.maxTemp > 0 && (Config.options?.material?.bar?.resources?.showTempIndicator ?? true) &&
+                 ((Config.options?.material?.bar?.resources?.alwaysShowTemp ?? true) || 
+                     !MprisController.activePlayer ||
+                     root.alwaysShowAllResources)
+@@ -55,7 +56,7 @@ MouseArea {
+         Resource {
+             iconName: "memory_alt"
+             percentage: ResourceUsage.gpuUsage
+-            shown: (Config.options?.material?.bar?.resources?.showGpuIndicator ?? true) &&
++            shown: ResourceUsage.gpuUsageAvailable && (Config.options?.material?.bar?.resources?.showGpuIndicator ?? true) &&
+                 ((Config.options?.material?.bar?.resources?.alwaysShowGpu ?? true) || 
+                     !(MprisController.titleOf(MprisController.activePlayer)?.length > 0) ||
+                     root.alwaysShowAllResources)
 diff --git a/families/ii/bar/SysTrayItem.qml b/families/ii/bar/SysTrayItem.qml
 index 1530021..80bd898 100644
 --- a/families/ii/bar/SysTrayItem.qml

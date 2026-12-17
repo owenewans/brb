@@ -149,5 +149,8 @@
   },
   "altSwitcher": {
     "monochromeIcons": false
+  },
+  "overview": {
+    "scrimDim": 45
   }
 }
