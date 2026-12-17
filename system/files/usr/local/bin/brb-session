@@ -2,6 +2,18 @@
 # the session: greetd starts it, and niri runs in it
 export XDG_CURRENT_DESKTOP=niri XDG_SESSION_DESKTOP=niri XDG_SESSION_TYPE=wayland DESKTOP_SESSION=niri
 
+# The shell's settings: a hard power-off soon after it saved them can leave
+# config.json empty (xfs keeps no old data across a rename that was never
+# flushed), and the shell would start over from its defaults, welcome wizard
+# and all. Keep the last good copy, and put it back when the file is broken.
+cfg=$HOME/.config/inir/config.json
+if jq -e . "$cfg" >/dev/null 2>&1; then
+    cp -f "$cfg" "$cfg.good.new" && sync "$cfg.good.new" && mv -f "$cfg.good.new" "$cfg.good"
+elif [ -s "$cfg.good" ]; then
+    cp -f "$cfg" "$cfg.broken" 2>/dev/null
+    cp -f "$cfg.good" "$cfg" && sync "$cfg"
+fi
+
 log=$HOME/.local/state/niri.log
 mkdir -p "${log%/*}"
 [ ! -e "$log" ] || mv -f "$log" "$log.old"
