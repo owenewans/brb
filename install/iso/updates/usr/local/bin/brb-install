@@ -1,5 +1,5 @@
 #!/bin/sh
-# brb's stick: the kit is on it; the backup is looked for on every other disk, then the installer starts.
+# brb's stick: the kit is on it; a backup is looked for on every disk, this stick too, then the installer starts.
 kit=/run/initramfs/live/brb/kit
 look=/run/brb-backup
 
@@ -28,17 +28,13 @@ find_backup() {
     done
 }
 
-while :; do
-    echo "Looking for the backup on the other disks..."
-    backup=$(find_backup)
-    [ -z "$backup" ] || break
-    echo
-    echo "No backup found (a folder brb/ made by install/backup.sh)."
-    printf "Plug the disk in and press Enter to look again, or type n to go on with an empty home: "
-    read -r answer
-    [ "$answer" != n ] || break
-done
-[ -z "$backup" ] || echo "Backup: $backup"
+echo "Looking for a backup made by install/backup.sh (a folder brb/ with ok in it) on the disks..."
+backup=$(find_backup)
+if [ -n "$backup" ]; then
+    echo "Backup: $backup"
+else
+    echo "None: the new home starts empty. To bring one, plug its disk in and run brb-install again."
+fi
 
 sh "$kit/install" "$backup"
 echo

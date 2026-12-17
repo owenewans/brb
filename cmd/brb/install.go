@@ -169,7 +169,7 @@ func (in *installer) welcome(keys chan string, sig chan os.Signal) screenFn {
 			in.footer(&b, "esc quit")
 		case ready:
 			if in.backup == "" {
-				line(&b, red+"No backup was found: your new home starts empty."+reset)
+				line(&b, dim+"No backup was found: your new home starts empty."+reset)
 			}
 			in.footer(&b, "enter continue", "esc quit")
 		default:
