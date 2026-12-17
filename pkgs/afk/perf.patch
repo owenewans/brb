@@ -1,0 +1,113 @@
+diff --git a/internal/gui/web/app.css b/internal/gui/web/app.css
+index 9d21581..8bf52e4 100644
+--- a/internal/gui/web/app.css
++++ b/internal/gui/web/app.css
+@@ -942,8 +942,9 @@ body { margin: 0; overflow: hidden; }
+ button:hover > .chev, button:focus-visible > .chev { opacity: 1; }
+ .open > button > .chev { opacity: 1; rotate: 90deg; }
+ @media (hover: none) { .chev { opacity: 1; } .bb-sidebar-hover-actions { opacity: 1 !important; pointer-events: auto !important; } }
+-.fold { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition-property: grid-template-rows, opacity, visibility; }
+-.open > .fold { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
++.work, .kid { contain: layout style; }
++.fold { display: none; }
++.open > .fold { display: block; }
+ .shimmer { animation: afk-pulse 1.6s ease-in-out infinite; }
+ @keyframes afk-pulse { 50% { opacity: .35; } }
+ .md > :last-child { margin-bottom: 0; }
+diff --git a/internal/gui/web/app.js b/internal/gui/web/app.js
+index 152794b..70c507b 100644
+--- a/internal/gui/web/app.js
++++ b/internal/gui/web/app.js
+@@ -776,13 +776,13 @@ function buildItem(it) {
+ 
+ const chev = "icon12 pointer-events-none shrink-0 text-subtle-foreground/60 chev";
+ function fold() {
+-  const f = el("div", "fold grid transition-[grid-template-rows,opacity] duration-200 ease-out"), o = el("div", "overflow-hidden min-h-0");
++  const f = el("div", "fold"), o = el("div", "min-h-0");
+   o.append(el("div"));
+   f.append(o);
+   return f;
+ }
+ 
+-function workRow(k, ic, verb, rest, body) {
++function workRow(k, ic, verb, rest, makeBody) {
+   const e = el("div", "rounded-md text-muted-foreground w-full kid");
+   const head = el("button", "items-center gap-1 overflow-hidden text-left text-sm text-muted-foreground transition-colors duration-150 hover:duration-0 hover:text-foreground group/toggle cursor-pointer px-2 flex w-full max-w-full justify-start py-0 leading-5");
+   const line = el("span", "inline-flex min-w-0 items-center gap-1.5 kid-line");
+@@ -791,16 +791,42 @@ function workRow(k, ic, verb, rest, body) {
+   line.append(el("span", "min-w-0 truncate whitespace-pre font-medium text-foreground opacity-70", rest));
+   head.append(line, icon("chevright", chev));
+   const f = fold();
+-  f.firstChild.firstChild.append(body);
++  const slot = f.firstChild.firstChild;
++  const fill = () => {
++    if (slot.childNodes.length) return;
++    slot.append(makeBody());
++  };
++  if (k.open) fill();
+   e.append(head, f);
+   e.classList.toggle("open", !!k.open);
+   head.onclick = () => {
+     k.open = !k.open;
++    if (k.open) fill();
+     e.classList.toggle("open", k.open);
+   };
+   return e;
+ }
+ 
++function buildKid(k) {
++  if (k.kind === "narr") {
++    const e = el("div", "narr md px-2 max-w-none break-words text-sm leading-relaxed text-foreground");
++    e.innerHTML = md.render(k.text);
++    hydrate(e);
++    return e;
++  }
++  if (k.kind === "think") {
++    return workRow(k, "brain", "Thought", k.text.trim().split("\n")[0], () =>
++      el("div", "think text-sm leading-relaxed text-muted-foreground whitespace-pre-wrap break-words", k.text)
++    );
++  }
++  return workRow(k, "terminal", k.out === null ? "Running" : "Ran", k.text.replace(/\s+/g, " "), () => {
++    const body = el("div", "mt-1 mx-2 rounded-md border border-border bg-surface-recessed px-3 py-2 font-mono text-xs whitespace-pre-wrap break-words");
++    body.append(el("div", "cmd text-foreground", k.text));
++    if (k.out) body.append(el("div", "out mt-2", k.out));
++    return body;
++  });
++}
++
+ function fillWork(e, it, live) {
+   const label = e.querySelector("button > .label");
+   label.textContent = live ? "Working" : "Worked for " + dur(it.secs);
+@@ -811,19 +837,20 @@ function fillWork(e, it, live) {
+   if (!open || e.dataset.filled) return;
+   e.dataset.filled = "1";
+   const kids = e.querySelector(".kids");
+-  kids.replaceChildren(...it.kids.map((k) => {
+-    if (k.kind === "narr") {
+-      const e = el("div", "narr md px-2 max-w-none break-words text-sm leading-relaxed text-foreground");
+-      e.innerHTML = md.render(k.text);
+-      hydrate(e);
+-      return e;
++  const cur = kids.children;
++  for (let i = 0; i < it.kids.length; i++) {
++    const k = it.kids[i];
++    const sig = k.kind + ":" + (k.text ? k.text.length : 0) + ":" + (k.out === null ? "run" : (k.out ? k.out.length : 0));
++    let row = k._el;
++    if (!row || k._sig !== sig) {
++      const old = row;
++      row = k._el = buildKid(k);
++      k._sig = sig;
++      if (old && old.parentNode === kids) old.replaceWith(row);
+     }
+-    if (k.kind === "think") return workRow(k, "brain", "Thought", k.text.trim().split("\n")[0], el("div", "think text-sm leading-relaxed text-muted-foreground whitespace-pre-wrap break-words", k.text));
+-    const body = el("div", "mt-1 mx-2 rounded-md border border-border bg-surface-recessed px-3 py-2 font-mono text-xs whitespace-pre-wrap break-words");
+-    body.append(el("div", "cmd text-foreground", k.text));
+-    if (k.out) body.append(el("div", "out mt-2", k.out));
+-    return workRow(k, "terminal", k.out === null ? "Running" : "Ran", k.text.replace(/\s+/g, " "), body);
+-  }));
++    if (cur[i] !== row) kids.insertBefore(row, cur[i] || null);
++  }
++  while (cur.length > it.kids.length) kids.lastElementChild.remove();
+ }
+ 
+ function renderChat() {

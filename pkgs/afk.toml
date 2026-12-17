@@ -1,6 +1,6 @@
 name = "afk"
 version = "0.1.2.20261216"
-rev = 4
+rev = 5
 desc = "your agent: afk, afkd and the afk-gui window"
 home = "https://github.com/owenewans/afk"
 # repo is empty on purpose: main is ahead of the last tag, and brb up would install the tag.
@@ -15,7 +15,7 @@ build = '''
 cd afk-*/
 # once a patch is merged into main, its step is simply skipped.
 # plain.patch: `afk -plain -p -`, a question with no tools, for the shell's Transform
-for p in desktop plain paste; do
+for p in desktop plain paste perf; do
     patch -p1 -R --dry-run -s -f <"$PKG/$p.patch" >/dev/null || patch -p1 <"$PKG/$p.patch"
 done
 export GOFLAGS=-trimpath
