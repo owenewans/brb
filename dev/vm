@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""brb in a virtual machine: a clean install from the kit, then the desktop in a window or headless.
+
+  dev/vm window              start the installed system in a window on this screen
+  dev/vm install             a fresh disk, the Void stick and the kit; the installer runs on its own
+  dev/vm start               the installed system, headless (for shot, key, type, click)
+  dev/vm stop
+  dev/vm shot FILE.png       what the screen shows now
+  dev/vm key super+a         a key or a chord: ctrl, alt, shift, super, ret, esc, tab, f2, left, ...
+  dev/vm type 'some text'    types it, as a keyboard would
+  dev/vm click X Y [right|middle]   at a point of the 1920x1080 screen
+  dev/vm move X Y | wheel X Y STEPS
+  dev/vm ssh [COMMAND]       a shell as the user in the running system (port 2222)
+  dev/vm push FILE... DEST   copy files into it
+
+Everything lives in $BRB_CACHE/vm (by default ~/.cache/brb/vm): the disks, the sockets, the log. The kit is
+$BRB_CACHE/kit. Nothing here needs root, and nothing outside that folder is touched.
+
+qemu needs virtio-vga-gl and a display (gtk or egl-headless). When the system's qemu has no such modules, put them
+in $BRB_CACHE/qemu/root (the packages qemu-hw-display-virtio-*, qemu-ui-*, virglrenderer and vte3, unpacked);
+this script points qemu there.
+"""
+import json, os, shlex, shutil, socket, subprocess, sys, time
+
+CACHE = os.environ.get("BRB_CACHE") or os.path.expanduser("~/.cache/brb")
+KIT = os.path.join(CACHE, "kit")
+DIR = os.path.join(CACHE, "vm")
+QMP = os.path.join(DIR, "qmp.sock")
+DISK = os.path.join(DIR, "brb.qcow2")
+KITIMG = os.path.join(DIR, "kit.img")
+VARS = os.path.join(DIR, "efivars.fd")
+ISO = "void-live-x86_64-20250202-base.iso"
+W, H = 1920, 1080
+SSH_PORT = int(os.environ.get("BRB_VM_SSH", "2222"))
+
+
+def die(msg):
+    print("vm:", msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def firmware():
+    for d in ("/usr/share/edk2/x64", "/usr/share/OVMF/x64", "/usr/share/ovmf/x64", "/usr/share/edk2-ovmf/x64"):
+        if os.path.exists(f"{d}/OVMF_CODE.4m.fd"):
+            return f"{d}/OVMF_CODE.4m.fd", f"{d}/OVMF_VARS.4m.fd"
+    die("no OVMF firmware (edk2-ovmf)")
+
+
+def env():
+    e = dict(os.environ)
+    local = os.path.join(CACHE, "qemu/root/usr/lib")
+    if os.path.isdir(local):
+        e["QEMU_MODULE_DIR"] = os.path.join(local, "qemu")
+        e["LD_LIBRARY_PATH"] = local + (":" + e["LD_LIBRARY_PATH"] if e.get("LD_LIBRARY_PATH") else "")
+    return e
+
+
+def running():
+    try:
+        with open(os.path.join(DIR, "pid")) as f:
+            pid = int(f.read())
+        os.kill(pid, 0)
+        return pid
+    except (OSError, ValueError):
+        return 0
+
+
+def qemu(extra, window=False, gl=True):
+    if running():
+        die("it is already running (dev/vm stop)")
+    os.makedirs(DIR, exist_ok=True)
+    code, vars_ = firmware()
+    if not os.path.exists(VARS):
+        shutil.copy(vars_, VARS)
+    args = [
+        "qemu-system-x86_64", "-name", "brb", "-machine", "q35,accel=kvm", "-cpu", "host",
+        "-smp", os.environ.get("BRB_VM_CPUS", "8"), "-m", os.environ.get("BRB_VM_MEM", "8G"),
+        "-drive", f"if=pflash,format=raw,readonly=on,file={code}",
+        "-drive", f"if=pflash,format=raw,file={VARS}",
+        "-device", f"virtio-vga{'-gl' if gl else ''},xres={W},yres={H}",
+        "-device", "qemu-xhci", "-device", "usb-tablet", "-device", "usb-kbd",
+        "-netdev", f"user,id=n,hostfwd=tcp:127.0.0.1:{SSH_PORT}-:22", "-device", "virtio-net-pci,netdev=n,romfile=",
+        "-audiodev", "pipewire,id=snd" if window else "none,id=snd",
+        "-device", "intel-hda", "-device", "hda-duplex,audiodev=snd",
+        "-qmp", f"unix:{QMP},server=on,wait=off",
+        "-pidfile", os.path.join(DIR, "pid"),
+    ]
+    if window:
+        args += ["-display", "gtk,gl=on,zoom-to-fit=on,show-menubar=off", "-full-screen"] if os.environ.get("BRB_VM_FULL") else \
+                ["-display", "gtk,gl=on,zoom-to-fit=on,show-menubar=off"]
+    elif gl:
+        args += ["-display", "egl-headless,rendernode=" + rendernode()]
+    else:
+        args += ["-display", "none"]
+    args += extra
+    log = open(os.path.join(DIR, "qemu.log"), "a")
+    p = subprocess.Popen(args, env=env(), stdout=log, stderr=log, start_new_session=True)
+    for _ in range(100):
+        if os.path.exists(QMP) and running():
+            return p
+        if p.poll() is not None:
+            die("qemu stopped, see " + os.path.join(DIR, "qemu.log"))
+        time.sleep(0.1)
+    return p
+
+
+def rendernode():
+    # the card that renders: the nvidia one if there is one, else the first
+    nodes = sorted(f for f in os.listdir("/dev/dri") if f.startswith("renderD"))
+    for n in nodes:
+        try:
+            drv = os.path.basename(os.readlink(f"/sys/class/drm/{n}/device/driver"))
+            if drv == "nvidia":
+                return "/dev/dri/" + n
+        except OSError:
+            pass
+    return "/dev/dri/" + nodes[0]
+
+
+class Monitor:
+    def __init__(self):
+        self.s = socket.socket(socket.AF_UNIX)
+        self.s.connect(QMP)
+        self.f = self.s.makefile("rw")
+        self.f.readline()
+        self.cmd("qmp_capabilities")
+
+    def cmd(self, name, **args):
+        self.f.write(json.dumps({"execute": name, "arguments": args}) + "\n")
+        self.f.flush()
+        while True:
+            r = json.loads(self.f.readline())
+            if "return" in r:
+                return r["return"]
+            if "error" in r:
+                die(f"{name}: {r['error']['desc']}")
+
+
+KEYS = {
+    "ctrl": "ctrl", "alt": "alt", "shift": "shift", "super": "meta_l", "meta": "meta_l", "ret": "ret", "enter": "ret",
+    "esc": "esc", "tab": "tab", "space": "spc", "backspace": "backspace", "bs": "backspace", "del": "delete",
+    "up": "up", "down": "down", "left": "left", "right": "right", "home": "home", "end": "end", "pgup": "pgup",
+    "pgdn": "pgdn", "print": "print", "/": "slash", "`": "grave_accent", "-": "minus", "=": "equal", ",": "comma",
+    ".": "dot", ";": "semicolon", "'": "apostrophe", "[": "bracket_left", "]": "bracket_right", "\\": "backslash",
+}
+SHIFTED = {'~': '`', '!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '^': '6', '&': '7', '*': '8', '(': '9', ')': '0',
+           '_': '-', '+': '=', '{': '[', '}': ']', '|': '\\', ':': ';', '"': "'", '<': ',', '>': '.', '?': '/'}
+
+
+def qcode(k):
+    return KEYS.get(k, k)
+
+
+def key(m, chord, hold=30):
+    m.cmd("send-key", keys=[{"type": "qcode", "data": qcode(k)} for k in chord.split("+")], **{"hold-time": hold})
+
+
+def type_(m, text):
+    for ch in text:
+        if ch == "\n":
+            key(m, "ret")
+        elif ch == " ":
+            key(m, "space")
+        elif ch.isupper():
+            key(m, "shift+" + ch.lower())
+        elif ch in SHIFTED:
+            key(m, "shift+" + SHIFTED[ch])
+        else:
+            key(m, ch)
+        time.sleep(0.05)
+
+
+def pointer(m, x, y):
+    m.cmd("input-send-event", events=[
+        {"type": "abs", "data": {"axis": "x", "value": int(x * 32767 / (W - 1))}},
+        {"type": "abs", "data": {"axis": "y", "value": int(y * 32767 / (H - 1))}}])
+
+
+def click(m, x, y, button="left"):
+    pointer(m, x, y)
+    time.sleep(0.05)
+    for down in (True, False):
+        m.cmd("input-send-event", events=[{"type": "btn", "data": {"down": down, "button": button}}])
+        time.sleep(0.05)
+
+
+def wheel(m, x, y, steps):
+    pointer(m, x, y)
+    b = "wheel-down" if steps > 0 else "wheel-up"
+    for _ in range(abs(steps)):
+        for down in (True, False):
+            m.cmd("input-send-event", events=[{"type": "btn", "data": {"down": down, "button": b}}])
+        time.sleep(0.03)
+
+
+def shot(m, out):
+    """qemu's own picture of the screen; once the desktop draws with the GPU qemu has none, so grim in the guest takes it"""
+    out = os.path.abspath(out)
+    m.f.write(json.dumps({"execute": "screendump", "arguments": {"filename": out, "format": "png"}}) + "\n")
+    m.f.flush()
+    while True:
+        r = json.loads(m.f.readline())
+        if "return" in r:
+            return
+        if "error" in r:
+            break
+    with open(out, "wb") as f:
+        if subprocess.run([sys.argv[0], "ssh", "grim -t png -l 1 -"], stdout=f).returncode != 0:
+            die("no picture of the screen: " + r["error"]["desc"])
+
+
+def kit_image():
+    """The kit on an ext4 disk, the way it sits on the external disk: brb/kit."""
+    if not os.path.exists(os.path.join(KIT, "sums")):
+        die(f"no kit in {KIT}: install/kit.sh {KIT}")
+    stage = os.path.join(DIR, "stage")
+    shutil.rmtree(stage, ignore_errors=True)
+    os.makedirs(os.path.join(stage, "brb"))
+    # a copy, not links: mkfs.ext4 -d keeps links as links; cp tries a reflink first, so this is quick
+    subprocess.run(["cp", "-a", "--reflink=auto", KIT, os.path.join(stage, "brb", "kit")], check=True)
+    size = int(subprocess.run(["du", "-sb", stage], capture_output=True, text=True).stdout.split()[0])
+    if os.path.exists(KITIMG):
+        os.remove(KITIMG)
+    subprocess.run(["truncate", "-s", str(int(size * 1.15) + (1 << 30)), KITIMG], check=True)
+    subprocess.run(["mkfs.ext4", "-q", "-F", "-L", "BRBKIT", "-E", "root_owner=0:0", "-d", stage, KITIMG], check=True)
+    shutil.rmtree(stage)
+
+
+def wait_for(m, seconds):
+    time.sleep(seconds)
+
+
+def install():
+    kit_image()
+    for f in (DISK, VARS):
+        if os.path.exists(f):
+            os.remove(f)
+    subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", DISK, os.environ.get("BRB_VM_DISK", "96G")], check=True)
+    qemu([
+        "-drive", f"file={DISK},if=none,id=d0,format=qcow2,discard=unmap", "-device", "nvme,drive=d0,serial=brb0,bootindex=1",
+        "-drive", f"file={KITIMG},if=none,id=d1,format=raw", "-device", "virtio-blk-pci,drive=d1",
+        "-drive", f"file={os.path.join(KIT, ISO)},if=none,id=cd,media=cdrom,readonly=on",
+        "-device", "ide-cd,drive=cd,bootindex=0",
+    ], gl=False)  # the installer is a text console; and a screendump of a gl console is empty until something draws
+    m = Monitor()
+    print("booting the stick")
+    time.sleep(40)   # the loader's menu waits, then the live system boots to a console
+    type_(m, "root\n")
+    time.sleep(1.5)
+    type_(m, "voidlinux\n")
+    time.sleep(2.5)
+    type_(m, "mkdir -p /mnt/d && mount LABEL=BRBKIT /mnt/d && sh /mnt/d/brb/kit/install\n")
+    print("the installer is on screen: dev/vm shot, dev/vm key ...")
+
+
+def start(window=False):
+    if not os.path.exists(DISK):
+        die("nothing installed yet: dev/vm install")
+    qemu(["-drive", f"file={DISK},if=none,id=d0,format=qcow2,discard=unmap", "-device", "nvme,drive=d0,serial=brb0"],
+         window=window)
+
+
+def ssh(args, copy=None):
+    askpass = os.path.join(DIR, "askpass")
+    with open(askpass, "w") as f:
+        f.write('#!/bin/sh\necho "${BRB_VM_PASS:-brb}"\n')
+    os.chmod(askpass, 0o700)
+    e = dict(os.environ, SSH_ASKPASS=askpass, SSH_ASKPASS_REQUIRE="force", DISPLAY=os.environ.get("DISPLAY", ":0"))
+    user = os.environ.get("BRB_VM_USER") or open(os.path.join(KIT, "repo/system/host.toml")).read().split('user = "')[1].split('"')[0]
+    opts = ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "PubkeyAuthentication=no",
+            "-o", "ConnectTimeout=5", "-o", "LogLevel=ERROR"]
+    if copy:  # dev/vm push LOCAL... REMOTE
+        os.execvpe("scp", ["scp", "-q", "-r", "-P", str(SSH_PORT)] + opts + copy[:-1] + [f"{user}@127.0.0.1:{copy[-1]}"], e)
+    cmd = ["ssh", "-q", "-p", str(SSH_PORT)] + opts + [f"{user}@127.0.0.1"]
+    if args:
+        # the session's environment, so wayland programs and inir work from here
+        cmd.append("exec sh -c " + shlex.quote("set -a; for f in /run/user/$(id -u)/brb-env /tmp/brb-env; do [ -f $f ] && . $f; done; "
+                   "export XDG_RUNTIME_DIR=/run/user/$(id -u) WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-1} "
+                   "NIRI_SOCKET=${NIRI_SOCKET:-$(ls /run/user/$(id -u)/niri.*.sock 2>/dev/null | head -n1)}; set +a; " + " ".join(args)))
+    os.execvpe("ssh", cmd, e)
+
+
+def main():
+    a = sys.argv[1:]
+    if not a or a[0] in ("-h", "--help", "help"):
+        print(__doc__)
+        return
+    c = a[0]
+    if c == "install":
+        install()
+    elif c == "start":
+        start()
+    elif c == "window":
+        start(window=True)
+    elif c == "stop":
+        pid = running()
+        if pid:
+            try:
+                Monitor().cmd("quit")
+            except Exception:
+                os.kill(pid, 15)
+    elif c == "kit":
+        kit_image()
+    elif c == "ssh":
+        ssh(a[1:])
+    elif c == "push":
+        ssh([], copy=a[1:])
+    else:
+        m = Monitor()
+        if c == "shot":
+            shot(m, a[1] if len(a) > 1 else "shot.png")
+        elif c == "key":
+            for k in a[1:]:
+                key(m, k)
+                time.sleep(0.15)
+        elif c == "type":
+            type_(m, " ".join(a[1:]))
+        elif c == "click":
+            click(m, int(a[1]), int(a[2]), a[3] if len(a) > 3 else "left")
+        elif c == "move":
+            pointer(m, int(a[1]), int(a[2]))
+        elif c == "wheel":
+            wheel(m, int(a[1]), int(a[2]), int(a[3]))
+        elif c == "raw":
+            print(json.dumps(m.cmd(a[1], **json.loads(a[2] if len(a) > 2 else "{}")), indent=1))
+        else:
+            die("no such command: " + c)
+
+
+if __name__ == "__main__":
+    main()
