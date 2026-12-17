@@ -345,3 +345,18 @@
     --interactive-active: {{colors.app_background.default.hex}} !important;
     --interactive-text-active: {{colors.app_background.default.hex}} !important;
 }
+
+/* LIVE stream badges and text badges in voice channels: dark text on primary/white pill */
+.theme-dark [class*="live_"],
+.theme-light [class*="live_"],
+.theme-dark [class*="liveSmall"],
+.theme-light [class*="liveSmall"],
+.theme-dark [class*="liveLarge"],
+.theme-light [class*="liveLarge"],
+.theme-dark [class*="textBadge"],
+.theme-light [class*="textBadge"] {
+    color: {{colors.app_background.default.hex}} !important;
+    --white: {{colors.app_background.default.hex}} !important;
+    --white-500: {{colors.app_background.default.hex}} !important;
+    --text-normal: {{colors.app_background.default.hex}} !important;
+}
