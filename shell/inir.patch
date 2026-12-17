@@ -1,3 +1,17 @@
+diff --git a/GlobalStates.qml b/GlobalStates.qml
+index cd62223..9c3001f 100644
+--- a/GlobalStates.qml
++++ b/GlobalStates.qml
+@@ -32,6 +32,9 @@ Singleton {
+     property bool sidebarLeftHoldOpen: false
+     property bool aiChatDetached: false
+     property bool sidebarRightOpen: false
++    property bool vpnPanelOpen: false
++    property bool afkSpotlightOpen: false
++    property bool afkTransformOpen: false
+     property string sidebarRightTargetOutput: ""
+     property bool mediaControlsOpen: false
+     property bool equalizerOpen: false
 diff --git a/modules/common/ConfigOptions.qml b/modules/common/ConfigOptions.qml
 index 18ae370..0c7fbd5 100644
 --- a/modules/common/ConfigOptions.qml
@@ -175,10 +189,10 @@ index 1f9f2e4..4cec03a 100644
                                      anchors.fill: parent
                                      source: modelData.icon || ""
 diff --git a/modules/shared/cheatsheet/Cheatsheet.qml b/modules/shared/cheatsheet/Cheatsheet.qml
-index 9785b25..a1b6083 100644
+index 9785b25..49a0bb9 100644
 --- a/modules/shared/cheatsheet/Cheatsheet.qml
 +++ b/modules/shared/cheatsheet/Cheatsheet.qml
-@@ -20,11 +20,6 @@ Scope {
+@@ -20,15 +20,10 @@ Scope {
              "name": Translation.tr("Keybinds"),
              "component": "CheatsheetKeybinds.qml"
          },
@@ -190,6 +204,19 @@ index 9785b25..a1b6083 100644
      ]
  
      readonly property bool cheatsheetOpen: GlobalStates.cheatsheetOpen
+-    property int currentPage: Persistent.states?.cheatsheet?.tabIndex ?? 0
++    property int currentPage: 0
+     onCurrentPageChanged: {
+         if (Persistent.states?.cheatsheet)
+             Persistent.states.cheatsheet.tabIndex = currentPage
+@@ -226,6 +221,7 @@ Scope {
+ 
+                 Item {
+                     id: navRailWrapper
++                    visible: root.pages.length > 1
+                     Layout.fillHeight: true
+                     // As wide as the longest label: a translated one runs past 150.
+                     implicitWidth: navRail.expanded ? Math.max(150, navRail.implicitWidth) : 60
 diff --git a/modules/shared/cheatsheet/CheatsheetKeybinds.qml b/modules/shared/cheatsheet/CheatsheetKeybinds.qml
 index c6da06d..b3e6e7d 100644
 --- a/modules/shared/cheatsheet/CheatsheetKeybinds.qml
@@ -248,6 +275,27 @@ index 41ea95c..deb2b00 100644
                                  source: Quickshell.iconPath(actionButton.iconName)
                                  implicitSize: 18
                              }
+diff --git a/modules/shared/clipboard/ClipboardPanel.qml b/modules/shared/clipboard/ClipboardPanel.qml
+index b898395..49012b2 100644
+--- a/modules/shared/clipboard/ClipboardPanel.qml
++++ b/modules/shared/clipboard/ClipboardPanel.qml
+@@ -754,6 +754,16 @@ Scope {
+                                 const type = `#${raw.match(/^[\s]*(\S+)/)?.[1] || ""}`
+                                 const name = formatCliphistName(raw)
+                                 const actions = [
++                                    {
++                                        name: "Ask afk",
++                                        label: Translation.tr("Ask afk"),
++                                        materialIcon: "dark_mode",
++                                        execute: () => {
++                                            root.copyEntry(raw)
++                                            GlobalStates.clipboardOpen = false
++                                            Quickshell.execDetached(["sh", "-c", "sleep 0.12; exec afk-grab clip"])
++                                        },
++                                    },
+                                     {
+                                         name: "Copy",
+                                         label: Translation.tr("Copy"),
 diff --git a/modules/shared/lock/LockSurface.qml b/modules/shared/lock/LockSurface.qml
 index 37ce7e0..44bee53 100644
 --- a/modules/shared/lock/LockSurface.qml
@@ -298,7 +346,7 @@ index de60ea6..7a25d91 100644
                                      Layout.preferredHeight: visible ? 16 : 0
                                      source: visible
 diff --git a/modules/shared/overview/SearchBar.qml b/modules/shared/overview/SearchBar.qml
-index 9505a0e..04dd034 100644
+index 9505a0e..253895f 100644
 --- a/modules/shared/overview/SearchBar.qml
 +++ b/modules/shared/overview/SearchBar.qml
 @@ -10,6 +10,7 @@ import QtQuick.Controls
@@ -318,7 +366,7 @@ index 9505a0e..04dd034 100644
 +                    && text.trim().length > 0 && !actionModeView?.visible) {
 +                const question = text.trim()
 +                GlobalStates.closeOverview()
-+                Afk.ask(question)
++                Afk.quickAsk(question)
 +                event.accepted = true
 +                return
 +            }
@@ -408,7 +456,7 @@ index d4dfb4a..da9c180 100644
                                  implicitSize: 20
                              }
 diff --git a/modules/shared/overview/SearchWidget.qml b/modules/shared/overview/SearchWidget.qml
-index acc7283..3fe54f5 100644
+index acc7283..5e73c41 100644
 --- a/modules/shared/overview/SearchWidget.qml
 +++ b/modules/shared/overview/SearchWidget.qml
 @@ -7,6 +7,7 @@ import qs.modules.common.functions
@@ -419,28 +467,34 @@ index acc7283..3fe54f5 100644
  import QtQuick.Controls
  import QtQuick.Layouts
  import Quickshell
-@@ -299,6 +300,20 @@ Item { // Wrapper
+@@ -299,6 +300,26 @@ Item { // Wrapper
              return null;
          }).filter(Boolean);
  
 +        // brb: afk is a search result like any other. A question, or words nothing else matches, puts it first,
-+        // so Enter asks; otherwise it waits under the apps. Ctrl+Enter asks whatever is selected.
-+        const afkQuery = text.trim()
++        // so Enter asks; otherwise it waits under the apps. Ctrl+Enter asks whatever is selected. "@" in front
++        // leaves afk alone in the list. The answer comes in the quick ask card, right where the search was.
++        const afkOnly = text.startsWith("@")
++        const afkQuery = (afkOnly ? text.slice(1) : text).trim()
 +        const afkResultObject = {
 +            key: "__ask_afk__",
 +            name: afkQuery,
 +            afk: true,
 +            clickActionName: Translation.tr("Ask"),
 +            type: Translation.tr("Ask afk"),
-+            execute: () => Afk.ask(afkQuery)
++            execute: () => Afk.quickAsk(afkQuery)
 +        };
++        if (afkOnly) {
++            root.cachedResults = afkQuery.length > 0 ? [afkResultObject] : [];
++            return;
++        }
 +        const afkFirst = afkQuery.length > 0 && !root.mathResult && (/\?$/.test(afkQuery)
 +            || afkQuery.split(/\s+/).length >= 3 || appResultObjects.length === 0 && launcherActionObjects.length === 0)
 +
          let result = [];
          const startsWithNumber = /^\d/.test(text);
          const startsWithMathPrefix = root.prefixMath.length > 0 && text.startsWith(root.prefixMath);
-@@ -313,8 +328,10 @@ Item { // Wrapper
+@@ -313,8 +334,10 @@ Item { // Wrapper
              result.push(webSearchResultObject);
          }
  
@@ -464,6 +518,119 @@ index af3d64e..994539e 100644
                          implicitSize: Appearance.font.pixelSize.larger
                          source: AppSearch.getIconSource(root.text)
                      }
+diff --git a/modules/shared/sessionScreen/SessionScreen.qml b/modules/shared/sessionScreen/SessionScreen.qml
+index 7133b64..a804fe5 100644
+--- a/modules/shared/sessionScreen/SessionScreen.qml
++++ b/modules/shared/sessionScreen/SessionScreen.qml
+@@ -27,18 +27,18 @@ Scope {
+         property string text
+         property color textColor: Appearance.zzzEverywhere ? Appearance.zzz.ink
+             : root.editorial ? Appearance.editorial.ink
+-            : Appearance.colors.colOnTooltip
++            : Appearance.colors.colOnLayer2
+         color: Appearance.zzzEverywhere ? Appearance.zzz.paperAlt
+             : root.editorial ? Appearance.editorial.paper
+-            : Appearance.colors.colTooltip
++            : Appearance.colors.colLayer2
+         clip: true
+         radius: Appearance.zzzEverywhere ? Appearance.zzz.controlRadius
+             : root.editorial ? Appearance.rounding.small
+-            : Appearance.rounding.normal
+-        border.width: (Appearance.zzzEverywhere || root.editorial) ? 1 : 0
++            : Appearance.rounding.full
++        border.width: 1
+         border.color: Appearance.zzzEverywhere ? Appearance.zzz.hairlineStrong
+             : root.editorial ? Appearance.editorial.rule
+-            : "transparent"
++            : Appearance.colors.colLayer0Border
+         Behavior on radius { enabled: Appearance.animationsEnabled; NumberAnimation { duration: Appearance.animation.elementResize.duration; easing.type: Appearance.animation.elementResize.type; easing.bezierCurve: Appearance.animation.elementResize.bezierCurve } }
+         Behavior on color { enabled: Appearance.animationsEnabled; ColorAnimation { duration: Appearance.animation.elementMoveFast.duration; easing.type: Appearance.animation.elementMoveFast.type; easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve } }
+         Behavior on border.width { enabled: Appearance.animationsEnabled; NumberAnimation { duration: Appearance.animation.elementMoveFast.duration; easing.type: Appearance.animation.elementMoveFast.type; easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve } }
+@@ -296,7 +296,7 @@ Scope {
+                 }
+ 
+                 GridLayout {
+-                    columns: 4
++                    columns: 3
+                     columnSpacing: root.editorial ? 10 : 15
+                     rowSpacing: root.editorial ? 10 : 15
+ 
+@@ -308,7 +308,7 @@ Scope {
+                         onClicked:  { Session.lock(); sessionRoot.hide() }
+                         onFocusChanged: { if (focus) sessionRoot.subtitle = buttonText }
+                         KeyNavigation.right: sessionSleep
+-                        KeyNavigation.down: Session.showHibernateAction ? sessionHibernate : sessionShutdown
++                        KeyNavigation.down: sessionShutdown
+                     }
+                     SessionActionButton {
+                         id: sessionSleep
+@@ -321,7 +321,7 @@ Scope {
+                         onFocusChanged: { if (focus) sessionRoot.subtitle = buttonText }
+                         KeyNavigation.left: sessionLock
+                         KeyNavigation.right: sessionLogout
+-                        KeyNavigation.down: Session.showHibernateAction ? sessionShutdown : sessionReboot
++                        KeyNavigation.down: sessionReboot
+                     }
+                     SessionActionButton {
+                         id: sessionLogout
+@@ -330,38 +330,17 @@ Scope {
+                         onClicked: { Session.logout(); sessionRoot.hide() }
+                         onFocusChanged: { if (focus) sessionRoot.subtitle = buttonText }
+                         KeyNavigation.left: sessionSleep
+-                        KeyNavigation.right: sessionTaskManager
+-                        KeyNavigation.down: Session.showHibernateAction ? sessionReboot : sessionFirmwareReboot
+-                    }
+-                    SessionActionButton {
+-                        id: sessionTaskManager
+-                        buttonIcon: "browse_activity"
+-                        buttonText: Translation.tr("Task Manager")
+-                        onClicked:  { Session.launchTaskManager(); sessionRoot.hide() }
+-                        onFocusChanged: { if (focus) sessionRoot.subtitle = buttonText }
+-                        KeyNavigation.left: sessionLogout
+                         KeyNavigation.down: sessionFirmwareReboot
+                     }
+ 
+-                    SessionActionButton {
+-                        id: sessionHibernate
+-                        visible: Session.showHibernateAction
+-                        buttonIcon: "downloading"
+-                        buttonText: Translation.tr("Hibernate")
+-                        onClicked:  { Session.hibernate(); sessionRoot.hide() }
+-                        onFocusChanged: { if (focus) sessionRoot.subtitle = buttonText }
+-                        KeyNavigation.up: sessionLock
+-                        KeyNavigation.right: sessionShutdown
+-                    }
+                     SessionActionButton {
+                         id: sessionShutdown
+                         buttonIcon: "power_settings_new"
+                         buttonText: Translation.tr("Shutdown")
+                         onClicked:  { Session.poweroff(); sessionRoot.hide() }
+                         onFocusChanged: { if (focus) sessionRoot.subtitle = buttonText }
+-                        KeyNavigation.left: Session.showHibernateAction ? sessionHibernate : null
+                         KeyNavigation.right: sessionReboot
+-                        KeyNavigation.up: Session.showHibernateAction ? sessionSleep : sessionLock
++                        KeyNavigation.up: sessionLock
+                     }
+                     SessionActionButton {
+                         id: sessionReboot
+@@ -371,7 +350,7 @@ Scope {
+                         onFocusChanged: { if (focus) sessionRoot.subtitle = buttonText }
+                         KeyNavigation.left: sessionShutdown
+                         KeyNavigation.right: sessionFirmwareReboot
+-                        KeyNavigation.up: Session.showHibernateAction ? sessionLogout : sessionSleep
++                        KeyNavigation.up: sessionSleep
+                     }
+                     SessionActionButton {
+                         id: sessionFirmwareReboot
+@@ -379,7 +358,7 @@ Scope {
+                         buttonText: Translation.tr("Reboot to firmware settings")
+                         onClicked:  { Session.rebootToFirmware(); sessionRoot.hide() }
+                         onFocusChanged: { if (focus) sessionRoot.subtitle = buttonText }
+-                        KeyNavigation.up: Session.showHibernateAction ? sessionTaskManager : sessionLogout
++                        KeyNavigation.up: sessionLogout
+                         KeyNavigation.left: sessionReboot
+                     }
+                 }
 diff --git a/modules/shared/wallpaperSelector/WallpaperSelectorContent.qml b/modules/shared/wallpaperSelector/WallpaperSelectorContent.qml
 index 2c0bd71..3ad1c0e 100644
 --- a/modules/shared/wallpaperSelector/WallpaperSelectorContent.qml
@@ -602,8 +769,82 @@ index 2b8c5bd..80c4f68 100644
                          anchors.verticalCenter: parent.verticalCenter
                          implicitSize: 18
                          source: proxy.appId.length > 0 ? AppSearch.getIconSource(proxy.appId) : ""
+diff --git a/services/GlobalActions.qml b/services/GlobalActions.qml
+index 3c9797a..8a0c6b8 100644
+--- a/services/GlobalActions.qml
++++ b/services/GlobalActions.qml
+@@ -708,17 +708,58 @@ Singleton {
+             }
+         },
+         {
+-            id: "toggle-dock",
+-            name: Translation.tr("Toggle Dock"),
+-            description: Translation.tr("Enable or disable the dock"),
+-            icon: "dock_to_bottom",
+-            category: "settings",
+-            keywords: ["dock", "taskbar", "bottom", "panel"],
+-            execute: () => {
+-                const key = Plugins.settingKey(Plugins.active, "dockEnabled")
+-                if (key.length > 0)
+-                    Config.setNestedValue(key, !Plugins.setting(Plugins.active, "dockEnabled", true))
+-            }
++            id: "toggle-vpn",
++            name: Translation.tr("Toggle VPN"),
++            description: Translation.tr("Connect or disconnect brb-vpn"),
++            icon: "vpn_lock",
++            category: "system",
++            keywords: ["vpn", "proxy", "hysteria", "sing-box", "connect"],
++            execute: () => Vpn.toggle()
++        },
++        {
++            id: "vpn-panel",
++            name: Translation.tr("VPN Servers"),
++            description: Translation.tr("Open the VPN server list and subscriptions"),
++            icon: "travel_explore",
++            category: "system",
++            keywords: ["vpn", "servers", "subscription", "speed"],
++            execute: () => { GlobalStates.vpnPanelOpen = !GlobalStates.vpnPanelOpen }
++        },
++        {
++            id: "afk-quick",
++            name: Translation.tr("Quick Ask afk"),
++            description: Translation.tr("Open the floating afk prompt and voice bar"),
++            icon: "dark_mode",
++            category: "tools",
++            keywords: ["afk", "ai", "ask", "quick", "spotlight", "assistant"],
++            execute: () => ShellExec.ipc("afk", "quick", [])
++        },
++        {
++            id: "afk-transform",
++            name: Translation.tr("Transform Selection with afk"),
++            description: Translation.tr("Fix, translate, shorten or explain selected text"),
++            icon: "auto_fix_high",
++            category: "tools",
++            keywords: ["afk", "transform", "rewrite", "translate", "fix", "selection"],
++            execute: () => ShellExec.ipc("afk", "transform", [])
++        },
++        {
++            id: "afk-new",
++            name: Translation.tr("New afk Session"),
++            description: Translation.tr("Start a fresh afk conversation in the sidebar"),
++            icon: "add_comment",
++            category: "tools",
++            keywords: ["afk", "ai", "new", "session", "chat"],
++            execute: () => ShellExec.ipc("afk", "fresh", [])
++        },
++        {
++            id: "dictate",
++            name: Translation.tr("Offline Dictation"),
++            description: Translation.tr("Start or stop offline speech-to-text"),
++            icon: "mic",
++            category: "tools",
++            keywords: ["dictate", "dictation", "voice", "speech", "mic"],
++            execute: () => ShellExec.ipc("dictation", "toggle", [])
+         },
+         {
+             id: "toggle-animations",
 diff --git a/services/IconThemeService.qml b/services/IconThemeService.qml
-index 1c05b47..1b7bad7 100644
+index 1c05b47..bd1c658 100644
 --- a/services/IconThemeService.qml
 +++ b/services/IconThemeService.qml
 @@ -225,8 +225,8 @@ Singleton {
@@ -652,20 +893,28 @@ index 1c05b47..1b7bad7 100644
 +            const ready = root._tint && exitCode === 0
 +            if (exitCode !== 0)
 +                console.warn("[IconThemeService] brb icons failed:", exitCode)
-+            if (ready !== root._tintReady) {
-+                root._tintReady = ready
-+                if (root.currentTheme.length > 0)
-+                    root._apply(root.currentTheme, true)
-+            }
++            const changed = ready !== root._tintReady
++            root._tintReady = ready
++            // always refresh GTK/Qt when a new tinted theme finishes writing so 2nd+ wallpaper changes update apps
++            if ((ready || changed) && root.currentTheme.length > 0)
++                root._apply(root.currentTheme, true)
 +        }
 +    }
 +
  }
 diff --git a/services/Vpn.qml b/services/Vpn.qml
-index e52b1be..07074e4 100644
+index e52b1be..5d17dbe 100644
 --- a/services/Vpn.qml
 +++ b/services/Vpn.qml
-@@ -21,7 +21,57 @@ import qs.services
+@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
+ import QtQuick
+ import Quickshell
+ import Quickshell.Io
++import qs
+ import qs.modules.common
+ import qs.modules.common.functions
+ import qs.modules.common.widgets
+@@ -21,7 +22,57 @@ import qs.services
  Singleton {
      id: root
  
@@ -724,7 +973,7 @@ index e52b1be..07074e4 100644
      property bool tailscaleInstalled: false
      property string tailscaleState: ""
      property string tailscaleHost: ""
-@@ -94,7 +144,7 @@ Singleton {
+@@ -94,7 +145,7 @@ Singleton {
          root.readDetails()
      }
      readonly property var watchedInterfaces: {
@@ -733,7 +982,7 @@ index e52b1be..07074e4 100644
          if (root.tailscaleUp) out.push("tailscale0")
          return out
      }
-@@ -103,7 +153,7 @@ Singleton {
+@@ -103,7 +154,7 @@ Singleton {
          if (root.activeProfiles.length > 0 && !detailsProc.running)
              detailsProc.exec(["bash", "-c", 'for uuid in "$@"; do echo "@$uuid"; '
                  + 'nmcli -t -f GENERAL.DEVICES,IP4.ADDRESS,IP4.DNS,IP4.GATEWAY connection show uuid "$uuid"; done',
@@ -742,7 +991,7 @@ index e52b1be..07074e4 100644
          root.readRates()
      }
      function readRates(): void {
-@@ -115,6 +165,7 @@ Singleton {
+@@ -115,6 +166,7 @@ Singleton {
  
      function setProfile(uuid: string, up: bool): void {
          if (String(uuid ?? "").length === 0) return
@@ -750,7 +999,7 @@ index e52b1be..07074e4 100644
          root.busy = true
          root.lastError = ""
          actionProc.exec(["nmcli", "connection", up ? "up" : "down", "uuid", uuid])
-@@ -183,6 +234,7 @@ Singleton {
+@@ -183,6 +235,7 @@ Singleton {
      }
      function toggleTailscale(): void { root.setTailscale(!root.tailscaleUp) }
      function toggle(): void {
@@ -758,7 +1007,7 @@ index e52b1be..07074e4 100644
          if (root.connected) {
              root.busy = true
              root.lastError = ""
-@@ -192,6 +244,7 @@ Singleton {
+@@ -192,6 +245,7 @@ Singleton {
                  "_", root.tailscaleUp ? "1" : "0", ...root.activeProfiles.map(entry => entry.uuid)])
              return
          }
@@ -766,7 +1015,7 @@ index e52b1be..07074e4 100644
          if (root.tailscaleInstalled) { root.setTailscale(true); return }
          const first = root.profiles[0]
          if (first) root.setProfile(first.uuid, true)
-@@ -328,7 +381,7 @@ Singleton {
+@@ -328,7 +382,7 @@ Singleton {
                          autoconnect: parts[4] === "yes"
                      })
                  }
@@ -775,6 +1024,15 @@ index e52b1be..07074e4 100644
              }
          }
      }
+@@ -394,6 +448,8 @@ Singleton {
+         }
+         /// Read profiles and Tailscale again
+         function refresh(): void { root.refresh() }
++        /// Open or close the VPN server card
++        function panel(): void { GlobalStates.vpnPanelOpen = !GlobalStates.vpnPanelOpen }
+         /// Add a WireGuard `.conf` or OpenVPN `.ovpn` file as a NetworkManager profile; with no path, open the file
+         /// chooser (*Import a file…* in the card)
+         function importFile(path: string): string {
 diff --git a/services/deferred/NiriKeybinds.qml b/services/deferred/NiriKeybinds.qml
 index c4272c9..5cbf7d5 100644
 --- a/services/deferred/NiriKeybinds.qml

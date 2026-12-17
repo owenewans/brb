@@ -39,6 +39,7 @@ Singleton {
         root.seconds = 0
         root.message = ""
         root.phase = "listening"
+        Audio.playEvent("toggleOn")
         root._say("start")
     }
     function stop(): void {
@@ -59,6 +60,7 @@ Singleton {
     function _fail(text: string): void {
         root.message = text
         root.phase = "failed"
+        Audio.playEvent("error")
         hide.interval = 3000
         hide.restart()
     }
@@ -68,6 +70,7 @@ Singleton {
             root._fail(Translation.tr("Heard nothing"))
             return
         }
+        Audio.playEvent("select")
         if (root._handler) {
             root._handler(text)
             root._handler = null

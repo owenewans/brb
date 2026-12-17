@@ -29,14 +29,17 @@ new=/boot/limine.conf.new
     echo "timeout: $TIMEOUT"
     echo "quiet: yes"
     echo "interface_branding: brb"
-    echo "interface_branding_colour: $ACCENT"
+    echo "interface_branding_colour: 6"
     echo "interface_help_hidden: yes"
     echo "term_background: 00$BACK"
     echo "term_foreground: $TEXT"
+    [ -z "${PALETTE:-}" ] || echo "term_palette: $PALETTE"
+    [ -z "${PALETTE_BRIGHT:-}" ] || echo "term_palette_bright: $PALETTE_BRIGHT"
     for k in $good $other; do
         note=
         case " $other " in *" $k "*) note=" (no nvidia)" ;; esac
-        printf '\n/%s%s\n' "$k" "$note"
+        ver=${k%_*}
+        printf '\n/brb (%s)%s\n' "$ver" "$note"
         echo "    protocol: linux"
         echo "    path: boot():/vmlinuz-$k"
         echo "    module_path: boot():/initramfs-$k.img"

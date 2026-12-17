@@ -6,3 +6,5 @@ TEXT={{text|hex}}
 DIM={{faint|hex}}
 BACK={{void|hex}}
 ACCENT={{accent|hex}}
+PALETTE="{{void|hex}};{{red|hex}};{{green|hex}};{{yellow|hex}};{{slate|hex}};{{accent|hex}};{{accent|hex}};{{text|hex}}"
+PALETTE_BRIGHT="{{outline|hex}};{{red_hi|hex}};{{green_hi|hex}};{{yellow_hi|hex}};{{accent|hex}};{{accent_hi|hex}};{{accent_hi|hex}};{{strong|hex}}"

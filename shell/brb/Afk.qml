@@ -77,6 +77,29 @@ Singleton {
     }
 
     readonly property bool answering: root.running && root.items[root.items.length - 1]?.kind === "assistant"
+    // The newest answer and the newest error of the session on screen, for the quick ask card.
+    readonly property var lastAnswer: {
+        for (let i = root.items.length - 1; i >= 0; i--) {
+            const it = root.items[i]
+            if (it.kind === "user") return null
+            if (it.kind === "assistant" && (it.text ?? "").length > 0) return it
+        }
+        return null
+    }
+    readonly property string lastAnswerText: root.lastAnswer?.text ?? ""
+    readonly property string lastErrorText: {
+        for (let i = root.items.length - 1; i >= 0; i--) {
+            const it = root.items[i]
+            if (it.kind === "user") return ""
+            if (it.kind === "error" && (it.text ?? "").length > 0) return it.text
+        }
+        return ""
+    }
+    // A card under the moon when a session ends with nobody watching: { sid, title, preview }
+    property var peekData: null
+    // What the quick ask card does as it opens: ask this, or start listening.
+    property string quickPrompt: ""
+    property bool quickListen: false
     signal finished(string id)
     signal scrollRequested()
     signal focusRequested()
@@ -116,6 +139,16 @@ Singleton {
     function tilde(path: string): string {
         const h = Quickshell.env("HOME")
         return path === h ? "~" : path.startsWith(h + "/") ? "~" + path.slice(h.length) : path
+    }
+    // Markdown as plain text, for a line or two where blocks would not fit: no fences, stars or backticks.
+    function plain(md: string): string {
+        return (md ?? "").replace(/^```[\w+-]*\s*$/gm, "")
+            .replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1")
+            .replace(/(^|[^\w*])\*(\S(?:.*?\S)?)\*(?![\w*])/g, "$1$2")
+            .replace(/`([^`\n]+)`/g, "$1")
+            .replace(/^#{1,6}\s+/gm, "").replace(/^(\s*)[-*+]\s+/gm, "$1• ")
+            .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+            .replace(/\n{3,}/g, "\n\n").trim()
     }
     // First meaningful line of a command, without a leading "cd somewhere &&".
     function brief(command: string): string {
@@ -168,12 +201,33 @@ Singleton {
         root._submit(message)
         return true
     }
-    // A question from anywhere (the launcher, the voice): a new session, on screen, already asked.
+    // A question from anywhere: a new session, in the panel, already asked.
     function ask(text: string): void {
         if (!text.trim()) return root.reveal()
         root.newSession()
         root.reveal()
         root.send(text)
+    }
+    // The same in the quick ask card over everything (the launcher, Super+Shift+Space, the voice).
+    function quickAsk(text: string): void {
+        root._ensure()
+        root.quickListen = false
+        root.quickPrompt = (text ?? "").trim()
+        GlobalStates.afkTransformOpen = false
+        GlobalStates.afkSpotlightOpen = true
+    }
+    function quick(): void {
+        if (GlobalStates.afkSpotlightOpen) { GlobalStates.afkSpotlightOpen = false; return }
+        root.quickAsk("")
+    }
+    // Say it: the first press opens the card listening, the second sends what was said.
+    function listen(): void {
+        if (GlobalStates.afkSpotlightOpen && Dictation.active) return Dictation.stop()
+        root._ensure()
+        root.quickPrompt = ""
+        root.quickListen = true
+        GlobalStates.afkTransformOpen = false
+        GlobalStates.afkSpotlightOpen = true
     }
     function stop(): void {
         root.queued = null
@@ -445,10 +499,17 @@ Singleton {
         else root._ended(root.sid)
     }
     function _ended(id: string): void {
-        if (!(root.watching && id === root.sid))
+        const seen = (root.watching && id === root.sid) || (GlobalStates.afkSpotlightOpen && id === root.sid)
+        if (!seen) {
             root.unseen = Object.assign({}, root.unseen, { [id]: true })
+            Audio.playEvent("select")
+            const text = id === root.sid ? root.lastAnswerText : ""
+            root.peekData = { sid: id, title: root.nameFor(root.sessions.find(s => s.id === id)),
+                preview: root.plain(text).slice(0, 400), fullText: text, secs: id === root.sid ? (root._work?.secs ?? 0) : 0 }
+        }
         root.finished(id)
     }
+    function dismissPeek(): void { root.peekData = null }
     function _seen(id: string): void {
         if (!root.unseen[id]) return
         const next = Object.assign({}, root.unseen)
@@ -729,8 +790,15 @@ Singleton {
             grabFile.path = path
         }
         function ask(text: string): void { root.ask(text) }
-        // Say it instead of typing it: the first call listens, the second sends.
-        function listen(): void { Dictation.toggle(text => root.ask(text), Translation.tr("To afk")) }
+        // The quick ask card: open or close it, ask in it, or say it (the first call listens, the second sends)
+        function quick(): void { root.quick() }
+        function quickAsk(text: string): void { root.quickAsk(text) }
+        function listen(): void { root.listen() }
+        // Rewrite the selected text in place
+        function transform(): void {
+            GlobalStates.afkSpotlightOpen = false
+            GlobalStates.afkTransformOpen = !GlobalStates.afkTransformOpen
+        }
         function status(): string {
             return JSON.stringify({ phase: root.phase, online: root.online, session: root.sid, running: root.running, items: root.items.length, activity: root.activity, notice: root.notice })
         }

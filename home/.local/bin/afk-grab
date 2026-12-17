@@ -3,6 +3,7 @@
 #                  with nothing selected, about the last command and its output
 # afk-grab shot    ask about a piece of the screen
 # afk-grab stdin   ask about what comes in: make 2>&1 | afk-grab stdin
+# afk-grab clip    ask about what is on the clipboard, a picture or text
 #
 # Finds out where the question comes from and hands it to the afk panel.
 set -eu
@@ -51,6 +52,16 @@ stdin)
     tail -c 60000 >"$run/text" # the end of a long output is where the error is
     kind=term
     [ "$PWD" = / ] || dir=$PWD
+    ;;
+clip)
+    if timeout 2 wl-paste --list-types 2>/dev/null | grep -qx 'image/png'; then
+        kind=shot
+        find "$run" -name 'clip-*.png' -mmin +60 -delete
+        file=$run/clip-$(date +%s).png
+        timeout 3 wl-paste --type image/png >"$file" 2>/dev/null || { rm -f "$file"; file=; }
+    else
+        timeout 2 wl-paste --no-newline --type text 2>/dev/null | head -c 60000 >"$run/text" || :
+    fi
     ;;
 shot)
     area=$(slurp -d -b 00000088 -c ffffffff -w 2) || exit 0

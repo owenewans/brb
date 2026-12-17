@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -15,13 +16,27 @@ import Quickshell.Wayland
 LazyLoader {
     id: root
     property Item anchorItem
-    property bool open: false
+    property bool open: GlobalStates.vpnPanelOpen
     active: open
+
+    Connections {
+        target: GlobalStates
+        function onVpnPanelOpenChanged(): void {
+            if (GlobalStates.vpnPanelOpen) {
+                Vpn.lastError = ""
+                Vpn.brbMessage = ""
+            }
+            root.open = GlobalStates.vpnPanelOpen
+        }
+    }
+    onOpenChanged: {
+        if (GlobalStates.vpnPanelOpen !== root.open) GlobalStates.vpnPanelOpen = root.open
+    }
 
     function toggle(): void {
         // what the last time said is old news now
         if (!root.open) { Vpn.lastError = ""; Vpn.brbMessage = "" }
-        root.open = !root.open
+        GlobalStates.vpnPanelOpen = !GlobalStates.vpnPanelOpen
     }
 
     readonly property var brb: Vpn.brb
@@ -111,14 +126,40 @@ LazyLoader {
             id: card
             x: win.at.x
             y: win.at.y
-            width: 400
+            width: Math.min(400, win.width - 24)
             height: column.implicitHeight + 24
             radius: Appearance.rounding.large
             color: Appearance.colors.colLayer0
             border.width: 1
             border.color: Appearance.colors.colLayer0Border ?? "transparent"
             focus: true
+            property int navIndex: -1
+            readonly property var flatIds: ["auto"].concat(root.nodes.filter(n => !n.error).map(n => n.id))
             Keys.onEscapePressed: root.open = false
+            Keys.onPressed: event => {
+                if (field.activeFocus) return
+                if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
+                    if (flatIds.length > 0) navIndex = (navIndex + 1) % flatIds.length
+                    event.accepted = true
+                } else if (event.key === Qt.Key_Up || event.key === Qt.Key_K) {
+                    if (flatIds.length > 0) navIndex = navIndex <= 0 ? flatIds.length - 1 : navIndex - 1
+                    event.accepted = true
+                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+                    if (navIndex >= 0 && navIndex < flatIds.length && Vpn.brbHasServers) {
+                        Vpn.brbRun(["select", flatIds[navIndex]])
+                        Audio.playEvent("select")
+                    } else if (Vpn.brbHasServers) {
+                        const on = root.brb?.on !== true
+                        Audio.playEvent(on ? "toggleOn" : "toggleOff")
+                        Vpn.brbRun([on ? "on" : "off"])
+                    }
+                    event.accepted = true
+                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
+                    const clip = (Quickshell.clipboardText ?? "").trim()
+                    if (clip.length > 0 && !Vpn.adding) Vpn.brbAdd(clip)
+                    event.accepted = true
+                }
+            }
 
             opacity: 0
             scale: 0.94
@@ -181,7 +222,10 @@ LazyLoader {
                     StyledSwitch {
                         enabled: Vpn.brbHasServers && root.brb?.service !== false
                         checked: root.brb?.on === true
-                        onClicked: Vpn.brbRun([checked ? "on" : "off"])
+                        onClicked: {
+                            Audio.playEvent(checked ? "toggleOn" : "toggleOff")
+                            Vpn.brbRun([checked ? "on" : "off"])
+                        }
                     }
                 }
 
@@ -193,7 +237,9 @@ LazyLoader {
                     implicitHeight: 52
                     buttonRadius: Appearance.rounding.normal
                     readonly property bool chosen: (root.brb?.selected ?? "auto") === "auto"
-                    colBackground: chosen ? Appearance.colors.colSecondaryContainer : Appearance.colors.colLayer1
+                    readonly property bool navFocused: card.navIndex === 0
+                    colBackground: chosen ? Appearance.colors.colSecondaryContainer
+                        : navFocused ? Appearance.colors.colLayer1Hover : Appearance.colors.colLayer1
                     colBackgroundHover: chosen ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colLayer1Hover
                     onClicked: Vpn.brbRun(["select", "auto"])
                     contentItem: RowLayout {
@@ -237,7 +283,7 @@ LazyLoader {
                 StyledFlickable {
                     id: list
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(contentHeight, 340)
+                    Layout.preferredHeight: Math.min(contentHeight, Math.max(180, win.height - 260))
                     visible: Vpn.brbHasServers
                     clip: true
                     contentHeight: groups.implicitHeight
@@ -308,11 +354,13 @@ LazyLoader {
                                         readonly property bool chosen: root.brb?.selected === row.modelData.id
                                         readonly property bool inUse: root.brb?.running === true && root.brb?.current === row.modelData.id
                                         readonly property bool usable: !row.modelData.error
+                                        readonly property bool navFocused: card.navIndex > 0 && card.flatIds[card.navIndex] === row.modelData.id
                                         Layout.fillWidth: true
                                         implicitHeight: 44
                                         opacity: row.usable ? 1 : 0.5
                                         buttonRadius: Appearance.rounding.normal
-                                        colBackground: row.chosen ? Appearance.colors.colSecondaryContainer : "transparent"
+                                        colBackground: row.chosen ? Appearance.colors.colSecondaryContainer
+                                            : row.navFocused ? Appearance.colors.colLayer1Hover : "transparent"
                                         colBackgroundHover: row.chosen ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colLayer1Hover
                                         onClicked: if (row.usable) Vpn.brbRun(["select", row.modelData.id])
                                         StyledToolTip { text: row.modelData.error ?? "" }
@@ -390,6 +438,18 @@ LazyLoader {
                         text: Translation.tr("Paste a subscription address or server links below")
                         color: Appearance.colors.colSubtext
                     }
+                    RippleButtonWithIcon {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: 4
+                        materialIcon: "content_paste"
+                        mainText: Translation.tr("Paste from clipboard")
+                        enabled: !Vpn.adding
+                        onClicked: {
+                            const clip = (Quickshell.clipboardText ?? "").trim()
+                            if (clip.length > 0) Vpn.brbAdd(clip)
+                            else Vpn.lastError = Translation.tr("Clipboard is empty")
+                        }
+                    }
                 }
 
                 // ------------------------------------------------ paste
@@ -417,8 +477,9 @@ LazyLoader {
                             onAccepted: add.clicked()
                             Keys.onEscapePressed: root.open = false
                             StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
+                                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                                 visible: field.text.length === 0
+                                elide: Text.ElideRight
                                 text: Translation.tr("Subscription or hy2://, vless://… links")
                                 font.pixelSize: Appearance.font.pixelSize.small
                                 color: Appearance.colors.colSubtext

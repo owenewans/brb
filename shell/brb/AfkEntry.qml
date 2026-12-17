@@ -169,9 +169,6 @@ Item {
         id: answerComponent
         MouseArea {
             id: answer
-            // A fence that is still being written would show its language as code.
-            readonly property var blocks: StringUtils.splitMarkdownBlocks(root.entry.done ? root.entry.text
-                : root.entry.text.replace(/\n`{1,3}[\w+-]*$/, ""))
             implicitHeight: answerColumn.implicitHeight
             hoverEnabled: true
             acceptedButtons: Qt.NoButton
@@ -181,35 +178,11 @@ Item {
                 anchors { left: parent.left; right: parent.right; leftMargin: 4; rightMargin: 4 }
                 spacing: 4
 
-                Repeater {
-                    model: answer.blocks.length
-                    delegate: Loader {
-                        id: block
-                        required property int index
-                        readonly property var part: answer.blocks[index] ?? ({})
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        sourceComponent: part.type === "code" ? codeComponent : textComponent
-                        Component {
-                            id: codeComponent
-                            MessageCodeBlock {
-                                enableMouseSelection: true
-                                segmentContent: (block.part.content ?? "").replace(/\n+$/, "")
-                                segmentLang: block.part.lang || "txt"
-                                messageData: root.entry
-                            }
-                        }
-                        Component {
-                            id: textComponent
-                            MessageTextBlock {
-                                enableMouseSelection: true
-                                segmentContent: block.part.content ?? ""
-                                messageData: root.entry
-                                done: root.entry.done
-                                forceDisableChunkSplitting: true
-                            }
-                        }
-                    }
+                AfkMarkdown {
+                    Layout.fillWidth: true
+                    text: root.entry.text
+                    done: root.entry.done
+                    entry: root.entry
                 }
 
                 RowLayout {

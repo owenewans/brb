@@ -82,6 +82,12 @@ window-rule {
     default-column-width { proportion 1.0; }
 }
 
+window-rule {
+    match app-id="^org\\.gnome\\.Nautilus$"
+    geometry-corner-radius 12
+    clip-to-geometry true
+}
+
 // Small tools float.
 window-rule {
     match app-id="^afk$"
@@ -99,6 +105,8 @@ window-rule {
     match app-id="^com\\.github\\.wwmm\\.easyeffects$"
     match app-id="^org\\.gnome\\.(Loupe|FileRoller|Calculator)$"
     match app-id="^xdg-desktop-portal-gtk$"
+    match app-id="^blueman-manager$"
+    match app-id="^nm-connection-editor$"
     open-floating true
 }
 

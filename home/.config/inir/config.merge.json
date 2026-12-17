@@ -6,7 +6,12 @@
   "apps": {
     "discord": "vesktop",
     "manageUser": "inir settings",
-    "taskManager": "kitty -1 --class btop btop"
+    "taskManager": "kitty -1 --class btop btop",
+    "terminal": "kitty -1",
+    "browser": "firefox",
+    "bluetooth": "blueman-manager",
+    "network": "nm-connection-editor",
+    "networkEthernet": "nm-connection-editor"
   },
   "language": {
     "ui": "en_US"
@@ -69,22 +74,14 @@
     },
     "dock": {
       "enable": false,
-      "hoverToReveal": true,
+      "hoverToReveal": false,
       "pinnedOnStartup": false
     },
     "sidebar": {
       "left": {
         "tabOrder": [
           "ai",
-          "widgets",
-          "wallhaven",
-          "news",
-          "tools",
-          "software",
-          "translator",
-          "anime",
-          "animeSchedule",
-          "ytmusic"
+          "widgets"
         ]
       },
       "quickToggles": {
@@ -122,6 +119,11 @@
             }
           ]
         }
+      },
+      "quickSliders": {
+        "showBrightness": true,
+        "showVolume": true,
+        "showMic": true
       }
     }
   },
@@ -144,6 +146,28 @@
         "brightness": 0.6,
         "harmony": 0.4,
         "backgroundBrightness": 0.2
+      },
+      "enableVSCode": false,
+      "enableChrome": false,
+      "enableSpicetify": false,
+      "enableSteam": false,
+      "enablePearDesktop": false,
+      "enableCava": false,
+      "terminals": {
+        "kitty": true,
+        "alacritty": false,
+        "foot": false,
+        "wezterm": false,
+        "ghostty": false,
+        "konsole": false,
+        "starship": false,
+        "btop": true,
+        "lazygit": false,
+        "yazi": false,
+        "omp": false
+      },
+      "terminalGenerationProps": {
+        "forceDarkMode": true
       }
     },
     "tintAppIcons": true,
@@ -157,5 +181,45 @@
   },
   "overview": {
     "scrimDim": 45
+  },
+  "wallhaven": {
+    "enable": false
+  },
+  "news": {
+    "enable": false
+  },
+  "enabledPanels": [
+    "iiBar",
+    "iiBackground",
+    "iiBackdrop",
+    "iiCheatsheet",
+    "iiLock",
+    "iiMediaControls",
+    "iiNotificationPopup",
+    "iiOnScreenDisplay",
+    "iiOnScreenKeyboard",
+    "iiOverlay",
+    "iiOverview",
+    "iiPolkit",
+    "iiRegionSelector",
+    "iiScreenCorners",
+    "iiSessionScreen",
+    "iiSidebarLeft",
+    "iiSidebarRight",
+    "iiWallpaperSelector",
+    "iiClipboard"
+  ],
+  "search": {
+    "globalActions": {
+      "enablePackages": false
+    }
+  },
+  "sounds": {
+    "pack": "tactile",
+    "volume": 0.35,
+    "ui": true,
+    "uiVolume": 0.32,
+    "session": true,
+    "notifications": true
   }
 }

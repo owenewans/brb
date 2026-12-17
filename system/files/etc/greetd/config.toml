@@ -8,5 +8,5 @@ user = "{{user}}"
 
 # you only land here if you quit niri or it crashed
 [default_session]
-command = "tuigreet --time --user {{user}} --asterisks --theme 'border=darkgray;text=gray;prompt=cyan;time=gray;action=gray;button=cyan;container=black;input=white' --cmd /usr/local/bin/brb-session"
+command = "tuigreet --time --user {{user}} --asterisks --greeting 'brb' --theme 'border=darkgray;text=gray;prompt=cyan;time=darkgray;action=darkgray;button=cyan;container=black;input=white;greet=cyan' --cmd /usr/local/bin/brb-session"
 user = "_greeter"

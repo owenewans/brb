@@ -1,3 +1,4 @@
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -13,12 +14,21 @@ BarButton {
     alarm: Vpn.blocked
     busy: Vpn.working
     // with nothing to connect to yet, a click opens the card to paste a subscription into
-    onClicked: if (!Vpn.working) { if (Vpn.available) Vpn.toggle(); else panel.toggle() }
+    onClicked: {
+        if (Vpn.working) return
+        if (Vpn.available) {
+            Audio.playEvent(Vpn.connected ? "toggleOff" : "toggleOn")
+            Vpn.toggle()
+        } else {
+            panel.toggle()
+        }
+    }
     altAction: () => panel.toggle()
 
     StyledToolTip {
         extraVisibleCondition: !panel.open
         text: Vpn.errorText || (Vpn.blocked ? Translation.tr("VPN could not connect: %1").arg(Vpn.brb?.error ?? "")
+            : Vpn.working ? Translation.tr("Connecting…")
             : Vpn.connected ? Vpn.activeName : Translation.tr("VPN is off · right click for servers"))
     }
     VpnPanel {

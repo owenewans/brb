@@ -1,6 +1,6 @@
 name = "afk"
 version = "0.1.2.20261216"
-rev = 1
+rev = 2
 desc = "your agent: afk, afkd and the afk-gui window"
 home = "https://github.com/owenewans/afk"
 # repo is empty on purpose: main is ahead of the last tag, and brb up would install the tag.
@@ -13,8 +13,11 @@ needs = ["go", "base-devel", "pkg-config", "libwebkit2gtk41-devel", "gtk+3-devel
 
 build = '''
 cd afk-*/
-# once desktop.patch is merged into main, this step is simply skipped
-patch -p1 -R --dry-run -s -f <"$PKG/desktop.patch" >/dev/null || patch -p1 <"$PKG/desktop.patch"
+# once a patch is merged into main, its step is simply skipped.
+# plain.patch: `afk -plain -p -`, a question with no tools, for the shell's Transform
+for p in desktop plain; do
+    patch -p1 -R --dry-run -s -f <"$PKG/$p.patch" >/dev/null || patch -p1 <"$PKG/$p.patch"
+done
 export GOFLAGS=-trimpath
 go build -ldflags '-s -w' -o bin/ ./cmd/afk ./cmd/afkd
 CGO_ENABLED=1 go build -ldflags '-s -w' -tags desktop,production,webkit2_41 -o bin/ ./cmd/afk-gui

@@ -9,6 +9,12 @@ binds {
     // Ask afk, about the selected text if there is any
     Mod+A repeat=false { spawn "afk-grab"; }
 
+    // A quick question in a card over everything; the answer stays there
+    Mod+Shift+Space repeat=false { spawn "inir" "afk" "quick"; }
+
+    // Rewrite the selected text in place: fix, translate, shorten, explain
+    Mod+Alt+A repeat=false { spawn "inir" "afk" "transform"; }
+
     // Ask afk about a piece of the screen
     Mod+Ctrl+A repeat=false { spawn "afk-grab" "shot"; }
 
@@ -17,6 +23,9 @@ binds {
 
     // Ask afk out loud
     Mod+Ctrl+O repeat=false { spawn "inir" "afk" "listen"; }
+
+    // The VPN card: servers, subscriptions, arrows and Enter to pick
+    Mod+Ctrl+V repeat=false { spawn "inir" "vpn" "panel"; }
 
     // ═══════════════════════════════════════════════════════════════════════
     // Apps

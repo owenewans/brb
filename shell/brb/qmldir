@@ -7,8 +7,12 @@ AfkWork 1.0 AfkWork.qml
 AfkPicker 1.0 AfkPicker.qml
 AfkIndicator 1.0 AfkIndicator.qml
 AfkLogo 1.0 AfkLogo.qml
+AfkMarkdown 1.0 AfkMarkdown.qml
+AfkSpotlight 1.0 AfkSpotlight.qml
+AfkTransform 1.0 AfkTransform.qml
+AfkPeek 1.0 AfkPeek.qml
 BarButton 1.0 BarButton.qml
+DictationPill 1.0 DictationPill.qml
 MicButton 1.0 MicButton.qml
 VpnButton 1.0 VpnButton.qml
-DictationPill 1.0 DictationPill.qml
 VpnPanel 1.0 VpnPanel.qml

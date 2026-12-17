@@ -188,6 +188,8 @@ Rectangle {
                     }
                 }
                 StyledText {
+                    // unfolded, what the model wrote reads as markdown, below
+                    visible: step.bash || !step.unfolded
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     textFormat: Text.PlainText
@@ -202,9 +204,17 @@ Rectangle {
                         if (step.unfolded) return t
                         if (step.bash) return Afk.brief(t)
                         // Live thinking reads from its newest line.
-                        const lines = t.split("\n").filter(l => l.trim())
+                        const lines = Afk.plain(t).split("\n").filter(l => l.trim())
                         return (root.live ? lines[lines.length - 1] : lines[0]) ?? ""
                     }
+                }
+                AfkMarkdown {
+                    visible: !step.bash && step.unfolded
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: visible ? (step.kid.text ?? "").trim() : ""
+                    done: !root.live
+                    thinking: step.kid.kind === "think"
                 }
             }
 

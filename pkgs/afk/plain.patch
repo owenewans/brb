@@ -1,0 +1,142 @@
+diff --git a/cmd/afk/main.go b/cmd/afk/main.go
+index 567c443..f0bff0a 100644
+--- a/cmd/afk/main.go
++++ b/cmd/afk/main.go
+@@ -44,6 +44,7 @@ func main() {
+ 		session = flag.String("session", "", "continue this session id in headless mode")
+ 		file    = flag.String("file", "", "attach this file to the headless prompt")
+ 		events  = flag.Bool("events", false, "print every event of the headless run as a json line")
++		plain   = flag.Bool("plain", false, "headless: no tools and no entry in the session list; -p - reads the prompt from stdin")
+ 	)
+ 	flag.Parse()
+ 
+@@ -51,8 +52,13 @@ func main() {
+ 	cfg, err := config.Load(paths)
+ 	fatalIf(err)
+ 
+-	if *prompt != "" {
+-		fatalIf(headless(paths, cfg, *prompt, *model, *session, *file, *events))
++	if *prompt == "-" {
++		b, err := io.ReadAll(os.Stdin)
++		fatalIf(err)
++		*prompt = string(b)
++	}
++	if strings.TrimSpace(*prompt) != "" {
++		fatalIf(headless(paths, cfg, *prompt, *model, *session, *file, *events, *plain))
+ 		return
+ 	}
+ 
+@@ -120,7 +126,7 @@ func stop(args []string) error {
+ 
+ // headless runs a single prompt to completion: activity on stderr, the final
+ // answer on stdout.
+-func headless(paths config.Paths, cfg config.Config, prompt, model, session, file string, events bool) error {
++func headless(paths config.Paths, cfg config.Config, prompt, model, session, file string, events, plain bool) error {
+ 	c, err := client.Connect(paths, true) // a headless run always starts afkd if needed
+ 	if err != nil {
+ 		return err
+@@ -139,7 +145,7 @@ func headless(paths config.Paths, cfg config.Config, prompt, model, session, fil
+ 
+ 	id := session
+ 	if id == "" {
+-		np := proto.NewParams{}
++		np := proto.NewParams{Plain: plain}
+ 		if model != "" {
+ 			var ok bool
+ 			if np.Provider, np.Model, ok = strings.Cut(model, "/"); !ok {
+diff --git a/internal/agent/session.go b/internal/agent/session.go
+index df22627..57e475a 100644
+--- a/internal/agent/session.go
++++ b/internal/agent/session.go
+@@ -28,9 +28,10 @@ type Config struct {
+ 	Auth     func(ctx context.Context) (llm.Auth, error)
+ 	Notes    string // index of notes, appended to the system prompt
+ 
+-	NudgePct  int // tell the model to compact
+-	StopPct   int // stop the loop
+-	MaxTokens int // absolute context cap in tokens, 0 = window only
++	NudgePct  int  // tell the model to compact
++	StopPct   int  // stop the loop
++	MaxTokens int  // absolute context cap in tokens, 0 = window only
++	NoTools   bool // answer in text only: the model gets no bash
+ }
+ 
+ // Event is what a client sees of a running session.
+@@ -324,7 +325,11 @@ func (s *Session) call(ctx context.Context) llm.Message {
+ 	if err != nil {
+ 		return fail(err)
+ 	}
+-	req := llm.Request{System: s.System(), Messages: s.Messages(), Tools: []llm.ToolSpec{bashSpecForModel()}, Thinking: thinking, SessionID: s.ID}
++	tools := []llm.ToolSpec{bashSpecForModel()}
++	if s.cfg.NoTools {
++		tools = nil
++	}
++	req := llm.Request{System: s.System(), Messages: s.Messages(), Tools: tools, Thinking: thinking, SessionID: s.ID}
+ 
+ 	var sawText, sawThinking bool
+ 	for ev := range drv.Stream(ctx, model, auth, req) {
+diff --git a/internal/daemon/daemon.go b/internal/daemon/daemon.go
+index 7a1ebfa..8958bde 100644
+--- a/internal/daemon/daemon.go
++++ b/internal/daemon/daemon.go
+@@ -39,6 +39,7 @@ type Meta struct {
+ 	Created   time.Time   `json:"created"`
+ 	Updated   time.Time   `json:"updated"`
+ 	LastMeter agent.Meter `json:"last_meter"`
++	Plain     bool        `json:"plain,omitempty"` // no tools, not listed, not named
+ }
+ 
+ type live struct {
+@@ -111,6 +112,7 @@ func (d *Daemon) agentConfig(id string, m Meta) (agent.Config, error) {
+ 			return a, err
+ 		},
+ 		Notes:    notes.Index(notes.Find(d.Paths.Home, m.Workdir)),
++		NoTools:  m.Plain,
+ 		NudgePct: d.Cfg.Context.NudgePct, StopPct: d.Cfg.Context.StopPct, MaxTokens: d.Cfg.Context.MaxTokens,
+ 	}, nil
+ }
+@@ -173,7 +175,7 @@ func (d *Daemon) newSession(p proto.NewParams) (proto.SessionInfo, error) {
+ 	if wd == "" {
+ 		wd, _ = os.UserHomeDir()
+ 	}
+-	m := Meta{Workdir: wd, Provider: provider, Model: model, Thinking: d.Cfg.Thinking, Created: time.Now(), Updated: time.Now()}
++	m := Meta{Workdir: wd, Provider: provider, Model: model, Thinking: d.Cfg.Thinking, Created: time.Now(), Updated: time.Now(), Plain: p.Plain}
+ 	id := newID()
+ 	if err := d.writeMeta(id, m); err != nil {
+ 		return proto.SessionInfo{}, err
+@@ -202,6 +204,9 @@ func (d *Daemon) list() []proto.SessionInfo {
+ 			}
+ 			l = &live{meta: m}
+ 		}
++		if l.meta.Plain {
++			continue
++		}
+ 		out = append(out, l.info(e.Name()))
+ 	}
+ 	sort.Slice(out, func(i, j int) bool { return out[i].Updated > out[j].Updated })
+diff --git a/internal/daemon/namer.go b/internal/daemon/namer.go
+index bb21cdf..f69a90a 100644
+--- a/internal/daemon/namer.go
++++ b/internal/daemon/namer.go
+@@ -21,7 +21,7 @@ const namerSystem = `You name coding-agent sessions. Reply with one JSON object
+ // happened in the session. Failures leave the name as it was.
+ func (d *Daemon) autoName(id string, l *live) {
+ 	l.mu.Lock()
+-	if l.naming {
++	if l.naming || l.meta.Plain {
+ 		l.mu.Unlock()
+ 		return
+ 	}
+diff --git a/internal/proto/proto.go b/internal/proto/proto.go
+index addd5ca..0100c6e 100644
+--- a/internal/proto/proto.go
++++ b/internal/proto/proto.go
+@@ -66,6 +66,8 @@ type NewParams struct {
+ 	Workdir  string `json:"workdir,omitempty"`
+ 	Provider string `json:"provider,omitempty"`
+ 	Model    string `json:"model,omitempty"`
++	// Plain: a one-off question with no tools (nothing runs on the machine), kept out of the session list
++	Plain bool `json:"plain,omitempty"`
+ }
+ 
+ type IDParams struct {

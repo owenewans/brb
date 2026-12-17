@@ -365,7 +365,21 @@ func renderColours(wall string) error {
 			return fmt.Errorf("%s: %v: %s", args[0], err, bytes.TrimSpace(out.Bytes()))
 		}
 	}
-	return nil
+	// and the app icons in the scheme's colour, as the shell would do a few seconds into the first session
+	b, err := os.ReadFile(filepath.Join(home, ".local/state/quickshell/user/generated/colors.json"))
+	if err != nil {
+		return err
+	}
+	var colours struct{ Primary string }
+	if err := json.Unmarshal(b, &colours); err != nil {
+		return err
+	}
+	accent, err := parseHex(colours.Primary)
+	if err != nil {
+		return err
+	}
+	return tintTheme([]string{"/usr/share/icons/brb", "/usr/share/icons/Papirus-Dark", "/usr/share/icons/Papirus"},
+		filepath.Join(home, ".local/share/icons/brb-tinted"), accent, 1)
 }
 
 // currentWallpaper is the picture the shell shows now, from its settings

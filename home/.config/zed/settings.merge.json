@@ -1,6 +1,6 @@
 {
-  "theme": { "mode": "dark", "dark": "iNiR Dark", "light": "iNiR Light" },
-  "icon_theme": { "mode": "dark", "dark": "Zed (Default)", "light": "Zed (Default)" },
+  "theme": { "mode": "system", "dark": "iNiR Dark", "light": "iNiR Light" },
+  "icon_theme": { "mode": "system", "dark": "Zed (Default)", "light": "Zed (Default)" },
   "ui_font_family": "Google Sans Flex",
   "ui_font_size": 15,
   "buffer_font_family": "JetBrainsMono Nerd Font",

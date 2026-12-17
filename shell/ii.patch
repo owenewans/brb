@@ -1,8 +1,8 @@
 diff --git a/families/ii/ShellIiPanelsImpl.qml b/families/ii/ShellIiPanelsImpl.qml
-index 8c03927..2b76882 100644
+index 8c03927..87f561a 100644
 --- a/families/ii/ShellIiPanelsImpl.qml
 +++ b/families/ii/ShellIiPanelsImpl.qml
-@@ -23,9 +23,13 @@ import qs.modules.common
+@@ -23,9 +23,16 @@ import qs.modules.common
  import qs.modules.common.widgets
  import qs.modules.ii.kit
  import qs.modules.ii.edit
@@ -12,6 +12,9 @@ index 8c03927..2b76882 100644
      id: panelsRoot
 +
 +    DictationPill {}
++    AfkSpotlight {}
++    AfkTransform {}
++    AfkPeek {}
 +
      readonly property bool equalizerEnabled: Config.ready
          && (Config.options?.enabledPanels ?? []).includes("iiEqualizer")
@@ -40,7 +43,7 @@ index 5a944f8..f2b7481 100644
          (CompositorService.isJay ? Translation.tr("Desktop") : `${Translation.tr("Workspace")} ${CompositorService.isNiri ? NiriService.getCurrentWorkspaceNumber() : 1}`), 80)
  
 diff --git a/families/ii/bar/BarContent.qml b/families/ii/bar/BarContent.qml
-index 684551e..74e0715 100644
+index 684551e..2eeb660 100644
 --- a/families/ii/bar/BarContent.qml
 +++ b/families/ii/bar/BarContent.qml
 @@ -12,6 +12,7 @@ import qs.modules.common.functions
@@ -51,6 +54,15 @@ index 684551e..74e0715 100644
  
  Item { // Bar content region
      id: root
+@@ -77,7 +78,7 @@ Item { // Bar content region
+             {
+                 iconName: "browse_activity",
+                 monochromeIcon: true,
+-                text: Translation.tr("Mission Center"),
++                text: Translation.tr("Task Manager"),
+                 action: () => {
+                     Session.launchTaskManager()
+                 },
 @@ -527,7 +528,8 @@ Item { // Bar content region
          if (!root._moduleVisible(id)) return false;
          if (id === "activeWindow")
@@ -183,6 +195,62 @@ index 78d8b13..344a9b2 100644
                  anchors.centerIn: parent
                  source: appIcon.source
                  implicitSize: Math.min(48, parent.width * 0.4)
+diff --git a/families/ii/bar/LeftSidebarButton.qml b/families/ii/bar/LeftSidebarButton.qml
+index 2db3d85..75eb0f0 100644
+--- a/families/ii/bar/LeftSidebarButton.qml
++++ b/families/ii/bar/LeftSidebarButton.qml
+@@ -7,6 +7,7 @@ import qs.modules.common
+ import qs.modules.common.widgets
+ import qs.modules.ii.kit
+ import qs.modules.common.functions
++import qs.modules.brb
+ 
+ RippleButton {
+     id: root
+@@ -69,24 +70,8 @@ RippleButton {
+     }
+ 
+     Connections {
+-        target: Ai
+-        function onResponseFinished() {
+-            if (GlobalStates.sidebarLeftOpen) return;
+-            root.showPing = true;
+-        }
+-    }
+-
+-    Connections {
+-        target: Booru
+-        function onResponseFinished() {
+-            if (GlobalStates.sidebarLeftOpen) return;
+-            root.showPing = true;
+-        }
+-    }
+-
+-    Connections {
+-        target: Wallhaven
+-        function onResponseFinished() {
++        target: Afk
++        function onFinished(id) {
+             if (GlobalStates.sidebarLeftOpen) return;
+             root.showPing = true;
+         }
+diff --git a/families/ii/bar/Media.qml b/families/ii/bar/Media.qml
+index b260ed1..0f57c7e 100644
+--- a/families/ii/bar/Media.qml
++++ b/families/ii/bar/Media.qml
+@@ -32,8 +32,11 @@ Item {
+     // The bar's centerSideModuleWidth binding already accounts for this, but
+     // a stable natural width prevents track-length changes from resizing the
+     // center pill every time metadata changes.
++    readonly property bool hasActiveMedia: activePlayer !== null && hasTrackMetadata
++    visible: hasActiveMedia
+     readonly property real maxMediaWidth: Math.max(120, Config.options?.material?.bar?.media?.maxWidth ?? 220) * Appearance.fontSizeScale
+-    implicitWidth: lockMediaWidth
++    implicitWidth: !hasActiveMedia ? 0
++        : lockMediaWidth
+         ? maxMediaWidth
+         : Math.min(rowLayout.implicitWidth + rowLayout.spacing * 2, maxMediaWidth)
+     implicitHeight: Appearance.sizes.barHeight
 diff --git a/families/ii/bar/Resources.qml b/families/ii/bar/Resources.qml
 index e654267..fa7c768 100644
 --- a/families/ii/bar/Resources.qml
@@ -219,6 +287,34 @@ index 1530021..80bd898 100644
          id: trayIcon
          visible: !(Config.options?.material?.bar?.tray?.monochromeIcons ?? false)
          source: root.item?.icon ?? ""
+diff --git a/families/ii/bar/SysTrayMenuEntry.qml b/families/ii/bar/SysTrayMenuEntry.qml
+index d924232..96b4e77 100644
+--- a/families/ii/bar/SysTrayMenuEntry.qml
++++ b/families/ii/bar/SysTrayMenuEntry.qml
+@@ -102,6 +102,8 @@ RippleButton {
+                 anchors.centerIn: parent
+                 active: root.menuEntry.icon.length > 0
+                 sourceComponent: IconImage {
++                    layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++                    layer.effect: AppTintEffect {}
+                     asynchronous: true
+                     source: root.menuEntry.icon
+                     implicitSize: 16
+diff --git a/families/ii/bar/UtilButtons.qml b/families/ii/bar/UtilButtons.qml
+index 2fdef11..16563b7 100644
+--- a/families/ii/bar/UtilButtons.qml
++++ b/families/ii/bar/UtilButtons.qml
+@@ -194,7 +194,9 @@ Item {
+ 
+         Loader {
+             readonly property bool micInUse: Privacy.micActive || (Audio?.micBeingAccessed ?? false)
+-            active: (Config.options?.material?.bar?.utilButtons?.showMicToggle ?? false) || micInUse
++            readonly property bool dedicatedMicInBar: (Config.options?.material?.bar?.layout?.right ?? []).includes("mic")
++                || (Config.options?.material?.bar?.layout?.left ?? []).includes("mic")
++            active: (Config.options?.material?.bar?.utilButtons?.showMicToggle ?? false) || (micInUse && !dedicatedMicInBar)
+             visible: active
+             sourceComponent: CircleUtilButton {
+                 id: micButton
 diff --git a/families/ii/bar/Workspaces.qml b/families/ii/bar/Workspaces.qml
 index d646565..7b8f224 100644
 --- a/families/ii/bar/Workspaces.qml
@@ -285,6 +381,38 @@ index fcbc507..8fac3ae 100644
          if (root.groupStyle === "separated") return name !== "divisor"
  
          // Preserve the Material hierarchy in joined mode: the section keeps
+diff --git a/families/ii/settings/SettingsHome.qml b/families/ii/settings/SettingsHome.qml
+index e4eb617..04f795b 100644
+--- a/families/ii/settings/SettingsHome.qml
++++ b/families/ii/settings/SettingsHome.qml
+@@ -68,7 +68,7 @@ ColumnLayout {
+                 id: wallImage
+                 anchors.fill: parent
+                 fillMode: Image.PreserveAspectCrop
+-                source: Wallpapers.effectiveWallpaperUrl
++                source: Wallpapers.effectiveWallpaperUrl || Wallpapers.stillUrlFor(Wallpapers.currentThemingWallpaperPath(""))
+                 sourceSize.width: 900
+                 cache: false
+                 asynchronous: true
+diff --git a/families/ii/settings/SettingsPageRegistry.qml b/families/ii/settings/SettingsPageRegistry.qml
+index 57feeee..48db633 100644
+--- a/families/ii/settings/SettingsPageRegistry.qml
++++ b/families/ii/settings/SettingsPageRegistry.qml
+@@ -278,10 +278,10 @@ Singleton {
+     // Sidebar grouping shared by both modes. Page indices reference the
+     // pages array above — order here defines the visual nav order.
+     readonly property var defaultCategories: [
+-        { label: Translation.tr("Essentials"), pages: [0, 29] },
+-        { label: Translation.tr("Appearance"), pages: [4, 25, 3, 14, 21] },
+-        { label: Translation.tr("Shell"), pages: [2, 28, 26, 27, 5, 22, 23, 16, 10, 11, 18, 19, 20] },
+-        { label: Translation.tr("System"), pages: [1, 24, 7, 6, 12, 30, 15, 8, 17] },
++        { label: Translation.tr("Essentials"), pages: [0] },
++        { label: Translation.tr("Appearance"), pages: [4, 25, 3, 14] },
++        { label: Translation.tr("Shell"), pages: [2, 26, 5, 23, 10] },
++        { label: Translation.tr("System"), pages: [1, 7, 6, 12, 30, 15, 8, 17] },
+         { label: Translation.tr("Reference"), pages: [9, 13] }
+     ]
+ 
 diff --git a/families/ii/sidebar/SidebarHost.qml b/families/ii/sidebar/SidebarHost.qml
 index 1a01c9f..ac6a257 100644
 --- a/families/ii/sidebar/SidebarHost.qml
@@ -342,7 +470,7 @@ index 392efb0..f7c5591 100644
                  anchors.margins: 8
              }
 diff --git a/families/ii/sidebarLeft/SidebarLeftContent.qml b/families/ii/sidebarLeft/SidebarLeftContent.qml
-index 3af010d..15443a4 100644
+index 3af010d..e2eb670 100644
 --- a/families/ii/sidebarLeft/SidebarLeftContent.qml
 +++ b/families/ii/sidebarLeft/SidebarLeftContent.qml
 @@ -20,6 +20,7 @@ import Quickshell
@@ -367,11 +495,11 @@ index 3af010d..15443a4 100644
          const result = []
          if (root.widgetsEnabled) result.push({ id: "widgets", icon: "widgets", name: Translation.tr("Widgets") })
 -        if (root.aiChatEnabled) result.push({ id: "ai", icon: "neurology", name: Translation.tr("Intelligence") })
-+        if (root.aiChatEnabled) result.push({ id: "ai", icon: "neurology", name: "afk" })
++        if (root.aiChatEnabled) result.push({ id: "ai", icon: "dark_mode", name: "afk" })
          if (root.translatorEnabled) result.push({ id: "translator", icon: "translate", name: Translation.tr("Translator") })
          if (root.animeEnabled && !root.animeCloset) result.push({ id: "anime", icon: "bookmark_heart", name: Translation.tr("Anime") })
          if (root.animeScheduleEnabled) result.push({ id: "animeSchedule", icon: "calendar_month", name: Translation.tr("Schedule") })
-@@ -279,10 +280,17 @@ Item {
+@@ -279,17 +280,24 @@ Item {
          if (index >= 0 && swipeView.currentIndex !== index) swipeView.currentIndex = index
      }
  
@@ -393,6 +521,14 @@ index 3af010d..15443a4 100644
      }
  
      function applyDevDestination(): void {
+         if (!DevNavigation.currentDestination.startsWith("sidebar-left/")) return
+         const view = DevNavigation.currentDestination.substring("sidebar-left/".length)
+         const iconByView = {
+-            "widgets": "widgets", "ai": "neurology", "translator": "translate",
++            "widgets": "widgets", "ai": "dark_mode", "translator": "translate",
+             "anime": "bookmark_heart", "anime-schedule": "calendar_month",
+             "wallhaven": "collections", "news": "newspaper", "ytmusic": "library_music",
+             "tools": "build", "software": "store"
 @@ -307,6 +315,7 @@ Item {
          if (GlobalStates.sidebarLeftOpen) root._tryRestoreLastPlugin()
          Qt.callLater(() => {
@@ -401,6 +537,15 @@ index 3af010d..15443a4 100644
          })
      }
      Connections {
+@@ -800,7 +809,7 @@ Item {
+                             sourceComponent: {
+                                 switch (modelData.icon) {
+                                     case "widgets": return widgetsComp
+-                                    case "neurology": return aiChatComp
++                                    case "dark_mode": return aiChatComp
+                                     case "translate": return translatorComp
+                                     case "bookmark_heart": return animeComp
+                                     case "calendar_month": return animeScheduleComp
 @@ -830,7 +839,7 @@ Item {
          }
  
@@ -423,6 +568,19 @@ index fb20234..4fdae4f 100644
                      contentWidth: codeTextArea.width - 1
                      // contentHeight: codeTextArea.contentHeight
                      clip: true
+diff --git a/families/ii/sidebarLeft/widgets/QuickLaunch.qml b/families/ii/sidebarLeft/widgets/QuickLaunch.qml
+index f29088f..5d64bdc 100644
+--- a/families/ii/sidebarLeft/widgets/QuickLaunch.qml
++++ b/families/ii/sidebarLeft/widgets/QuickLaunch.qml
+@@ -16,7 +16,7 @@ Item {
+         { icon: "folder", name: "Files", cmd: "nautilus" },
+         { icon: "terminal", name: "Terminal", cmd: "kitty" },
+         { icon: "web", name: "Browser", cmd: "firefox" },
+-        { icon: "code", name: "Code", cmd: "code" }
++        { icon: "code", name: "Zed", cmd: "zed" }
+     ]
+ 
+     property var shortcuts: Config.options?.material?.sidebar?.widgets?.quickLaunch ?? defaultShortcuts
 diff --git a/families/ii/sidebarRight/QuickSliders.qml b/families/ii/sidebarRight/QuickSliders.qml
 index 5a2d0cd..179e063 100644
 --- a/families/ii/sidebarRight/QuickSliders.qml
@@ -566,10 +724,12 @@ index 0bdbac2..398128e 100644
          required property var modelData
 diff --git a/families/ii/sidebarRight/quickToggles/androidStyle/AndroidVpnToggle.qml b/families/ii/sidebarRight/quickToggles/androidStyle/AndroidVpnToggle.qml
 new file mode 100644
-index 0000000..95d6fea
+index 0000000..3d86063
 --- /dev/null
 +++ b/families/ii/sidebarRight/quickToggles/androidStyle/AndroidVpnToggle.qml
-@@ -0,0 +1,17 @@
+@@ -0,0 +1,35 @@
++import qs
++import qs.modules.common
 +import qs.modules.common.widgets
 +import qs.services
 +import QtQuick
@@ -578,13 +738,29 @@ index 0000000..95d6fea
 +    id: root
 +
 +    name: "VPN"
-+    statusText: Vpn.connected ? Vpn.activeName : Vpn.blocked ? Translation.tr("Blocked") : Translation.tr("Off")
-+    toggled: Vpn.connected
++    statusText: Vpn.working ? Translation.tr("Connecting…")
++        : Vpn.connected ? Vpn.activeName
++        : Vpn.blocked ? Translation.tr("Blocked") : Translation.tr("Off")
++    toggled: Vpn.connected || Vpn.working
 +    buttonIcon: Vpn.blocked ? "gpp_maybe" : Vpn.connected ? "vpn_lock" : "vpn_key_off"
-+    mainAction: () => { if (!Vpn.busy) Vpn.toggle() }
++    mainAction: () => {
++        if (Vpn.working) return
++        if (Vpn.available) {
++            Audio.playEvent(Vpn.connected ? "toggleOff" : "toggleOn")
++            Vpn.toggle()
++        } else {
++            GlobalStates.sidebarRightOpen = false
++            GlobalStates.vpnPanelOpen = true
++        }
++    }
++    altAction: () => {
++        GlobalStates.sidebarRightOpen = false
++        GlobalStates.vpnPanelOpen = !GlobalStates.vpnPanelOpen
++    }
 +
 +    StyledToolTip {
-+        text: Vpn.errorText || (Vpn.connected ? Vpn.activeName : Translation.tr("VPN is off"))
++        text: Vpn.errorText || (Vpn.working ? Translation.tr("Connecting…")
++            : Vpn.connected ? Vpn.activeName : Translation.tr("VPN is off · right click for servers"))
 +    }
 +}
 diff --git a/families/ii/sidebarRight/quickToggles/androidStyle/qmldir b/families/ii/sidebarRight/quickToggles/androidStyle/qmldir

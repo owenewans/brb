@@ -103,6 +103,7 @@ if [ "$(cat "$kit/shell/stamp" 2>/dev/null)" != "$stamp" ]; then
         [ -d "$dir/.git" ] || git clone -q "https://github.com/snowarch/$1" "$dir"
         git -C "$dir" cat-file -e "$2^{commit}" 2>/dev/null || git -C "$dir" fetch -q origin
         git -C "$dir" -c advice.detachedHead=false checkout -q -f "$2"
+        git -C "$dir" clean -q -fd   # a patch applied here before leaves new files behind
     done
     sroot=$cache/shell-root
     if [ "$(cat "$sroot/.brb-plan" 2>/dev/null)" != "$(cat "$tmp/keep")" ]; then
