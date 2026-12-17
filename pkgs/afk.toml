@@ -1,6 +1,6 @@
 name = "afk"
 version = "0.1.2.20261216"
-rev = 7
+rev = 17
 desc = "your agent: afk, afkd and the afk-gui window"
 home = "https://github.com/owenewans/afk"
 # repo is empty on purpose: main is ahead of the last tag, and brb up would install the tag.
@@ -8,8 +8,8 @@ home = "https://github.com/owenewans/afk"
 
 src = [{ url = "https://github.com/owenewans/afk/archive/dca402f9226622e3276e2a29f967fbba0e20d04c.tar.gz", sha256 = "c3e14dfef085eecf7022e4c0aa78ee424b3f43bae372b418af867f5093c5b885" }]
 
-deps = ["libwebkit2gtk41", "gtk+3", "bash", "ripgrep"]
-needs = ["go", "base-devel", "pkg-config", "libwebkit2gtk41-devel", "gtk+3-devel"]
+deps = ["libwebkitgtk60", "gtk4", "bash", "ripgrep"]
+needs = ["go", "base-devel", "pkg-config", "libwebkitgtk60-devel", "gtk4-devel"]
 
 build = '''
 cd afk-*/
@@ -20,7 +20,7 @@ for p in desktop plain paste perf; do
 done
 export GOFLAGS=-trimpath
 go build -ldflags '-s -w' -o bin/ ./cmd/afk ./cmd/afkd
-CGO_ENABLED=1 go build -ldflags '-s -w' -tags desktop,production,webkit2_41 -o bin/ ./cmd/afk-gui
+CGO_ENABLED=1 go build -ldflags '-s -w' -tags desktop -o bin/ ./cmd/afk-gui
 for b in afk afkd afk-gui; do install -Dm755 "bin/$b" "$DESTDIR/usr/bin/$b"; done
 sed 's|@bin@|/usr/bin|g' asset/afk.desktop > afk.desktop
 install -Dm644 afk.desktop "$DESTDIR/usr/share/applications/afk.desktop"
