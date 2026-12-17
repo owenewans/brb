@@ -68,10 +68,11 @@ LazyLoader {
         }
 
         function ask(prompt: string): void {
+            if (asker.running) return
             win.output = ""
             win.failure = ""
-            asker.running = false
-            asker.command = ["sh", "-c", 'printf %s "$1" | exec afk -plain -p -', "sh", prompt]
+            // one stream: "ok" and the answer, or "err" and what afk said last
+            asker.command = ["sh", "-c", 'e=$(mktemp); if r=$(printf %s "$1" | afk -plain -p - 2>"$e"); then printf "ok\\n%s" "$r"; else printf "err\\n"; tail -n 1 "$e"; fi; rm -f "$e"', "sh", prompt]
             asker.running = true
             Audio.playEvent("select")
         }
@@ -111,13 +112,15 @@ LazyLoader {
 
         Process {
             id: asker
-            stdout: StdioCollector { id: answerOut }
-            stderr: StdioCollector { id: answerErr }
-            onExited: code => {
-                if (code === 0) win.output = answerOut.text.trim()
-                else if (win.activeMode !== "") {
-                    const last = answerErr.text.trim().split("\n").pop() ?? ""
-                    win.failure = last.replace(/^afk:\s*/, "") || Translation.tr("afk did not answer")
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    const t = text ?? ""
+                    const nl = t.indexOf("\n")
+                    const head = nl < 0 ? t : t.slice(0, nl), rest = nl < 0 ? "" : t.slice(nl + 1)
+                    if (head === "ok" && rest.trim()) win.output = rest.trim()
+                    else if (head === "ok") win.failure = Translation.tr("afk answered with nothing")
+                    else if (head === "err") win.failure = rest.trim().replace(/^afk:\s*/, "") || Translation.tr("afk did not answer")
+                    // stopped: nothing to say
                 }
             }
         }
