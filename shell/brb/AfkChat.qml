@@ -345,7 +345,10 @@ Item {
                         id: quick
                         spacing: 6
                         Repeater {
-                            model: [["lightbulb", Translation.tr("Explain")], ["build", Translation.tr("Fix it")], ["translate", Translation.tr("Translate")], ["short_text", Translation.tr("Shorten")]]
+                            // what one usually wants from a command's output, a picture, a piece of text
+                            model: Afk.context?.kind === "term" ? [["lightbulb", Translation.tr("Explain")], ["build", Translation.tr("Fix it")], ["east", Translation.tr("What next?")]]
+                                : Afk.context?.kind === "shot" ? [["lightbulb", Translation.tr("Explain")], ["text_fields", Translation.tr("Write out the text")], ["translate", Translation.tr("Translate")]]
+                                : [["lightbulb", Translation.tr("Explain")], ["build", Translation.tr("Fix it")], ["translate", Translation.tr("Translate")], ["short_text", Translation.tr("Shorten")]]
                             RippleButton {
                                 id: quickButton
                                 required property var modelData
@@ -606,11 +609,14 @@ Item {
                     }
                     Chip {
                         visible: Afk.context !== null
-                        icon: Afk.context?.text ? "format_quote" : "web_asset"
+                        // a command's output is named by the command
+                        readonly property string command: Afk.context?.kind === "term" && Afk.context.text?.startsWith("$ ") ? Afk.context.text.slice(2, Afk.context.text.indexOf("\n")) : ""
+                        icon: command ? "terminal" : Afk.context?.text ? "format_quote" : "web_asset"
                         label: {
                             const c = Afk.context
                             if (!c) return ""
                             const from = c.app || Translation.tr("the screen")
+                            if (command) return command
                             return c.text ? Translation.tr("%1 characters from %2").arg(c.text.length).arg(from) : from
                         }
                         onRemoved: Afk.context = null

@@ -1,7 +1,8 @@
 #!/bin/sh
-# afk-grab         ask afk about the text selected with the mouse
+# afk-grab         ask afk about the text selected with the mouse; in kitty,
+#                  with nothing selected, about the last command and its output
 # afk-grab shot    ask about a piece of the screen
-# afk-grab stdin   ask about what comes in (kitty sends a command's output)
+# afk-grab stdin   ask about what comes in: make 2>&1 | afk-grab stdin
 #
 # Finds out where the question comes from and hands it to the afk panel.
 set -eu
@@ -27,8 +28,25 @@ kitty | foot | footclient)
     ;;
 esac
 
+# kitty tells what is selected in it, or else what the last command printed
+kitty_text() {
+    sock=unix:$XDG_RUNTIME_DIR/kitty-$pid
+    [ "$app" = kitty ] && [ -S "${sock#unix:}" ] || return 1
+    timeout 2 kitty @ --to "$sock" get-text --extent selection >"$run/text" 2>/dev/null || return 1
+    [ -s "$run/text" ] && return 0
+    timeout 2 kitty @ --to "$sock" get-text --extent last_non_empty_output 2>/dev/null |
+        tail -c 60000 >"$run/text" || return 1
+    [ -s "$run/text" ] || return 1
+    # the command goes first, so afk knows what printed this
+    cmd=$(timeout 2 kitty @ --to "$sock" ls 2>/dev/null | jq -r '[.[] | select(.is_focused) | .tabs[] | select(.is_focused) | .windows[] | select(.is_focused) | .last_reported_cmdline // ""][0] // ""')
+    if [ -n "$cmd" ]; then
+        { printf '$ %s\n' "$cmd"; cat "$run/text"; } >"$run/text.new"
+        mv "$run/text.new" "$run/text"
+    fi
+}
+
 case $mode in
-text) timeout 2 wl-paste --primary --no-newline --type text 2>/dev/null | head -c 60000 >"$run/text" || : ;;
+text) kitty_text || timeout 2 wl-paste --primary --no-newline --type text 2>/dev/null | head -c 60000 >"$run/text" || : ;;
 stdin)
     tail -c 60000 >"$run/text" # the end of a long output is where the error is
     kind=term
