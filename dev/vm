@@ -20,6 +20,7 @@
 Everything lives in $BRB_CACHE/vm (by default ~/.cache/brb/vm): the disk, the sockets, the log. The stick is
 $BRB_CACHE/brb.iso (install/iso.sh). Nothing here needs root, and nothing outside that folder is touched.
 BRB_VM_CPUS, BRB_VM_MEM and BRB_VM_DISK change the machine (8, 8G, 96G); BRB_VM_FULL=1 opens it full screen.
+The window takes the keyboard (Super too) while the pointer is over it; ctrl+alt+g lets it go.
 
 qemu needs virtio-vga-gl and a display (gtk or egl-headless). When the system's qemu has no such modules, put them
 in $BRB_CACHE/qemu/root (the packages qemu-hw-display-virtio-*, qemu-ui-*, virglrenderer and vte3, unpacked);
@@ -97,8 +98,8 @@ def qemu(extra, window=False, gl=True):
         "-pidfile", os.path.join(DIR, "pid"),
     ]
     if window:
-        args += ["-display", "gtk,gl=on,zoom-to-fit=on,show-menubar=off", "-full-screen"] if os.environ.get("BRB_VM_FULL") else \
-                ["-display", "gtk,gl=on,zoom-to-fit=on,show-menubar=off"]
+        args += ["-display", "gtk,gl=on,zoom-to-fit=on,show-menubar=off,grab-on-hover=on", "-full-screen"] if os.environ.get("BRB_VM_FULL") else \
+                ["-display", "gtk,gl=on,zoom-to-fit=on,show-menubar=off,grab-on-hover=on"]
     elif gl:
         args += ["-display", "egl-headless,rendernode=" + rendernode()]
     else:
