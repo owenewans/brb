@@ -164,6 +164,7 @@ chown -R "$uid:$gid" "$home"
 in_home() { chroot --userspec="$uid:$gid" "$mnt" /usr/bin/env -i PATH="/home/$user/.local/bin:/usr/bin" HOME="/home/$user" USER="$user" LANG=C.UTF-8 BRB_ROOT="/home/$user/.brb" /bin/sh -c "cd; $1"; }
 in_new env BRB_ROOT="/home/$user/.brb" "/home/$user/.local/bin/brb" system
 in_home "dbus-run-session -- brb apply"
+in_home "mkdir -p Documents Downloads Music Pictures Videos"
 
 step boot "Setting up the boot"
 # dracut.conf.d, fstab and the console colours are in place now

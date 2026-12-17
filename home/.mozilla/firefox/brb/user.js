@@ -36,6 +36,8 @@ user_pref("gfx.webrender.all", true);
 user_pref("browser.aboutwelcome.enabled", false);
 user_pref("trailhead.firstrun.didSeeAboutWelcome", true);
 user_pref("browser.startup.homepage_override.mstone", "ignore");
+// Your tabs come back by themselves: no "Open previous tabs?" bar
+user_pref("browser.startup.page", 3);
 user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("browser.newtabpage.activity-stream.showSponsored", false);
 user_pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);

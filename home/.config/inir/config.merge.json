@@ -3,6 +3,11 @@
     "completed": true,
     "stylePreset": "material"
   },
+  "apps": {
+    "discord": "vesktop",
+    "manageUser": "inir settings",
+    "taskManager": "kitty -1 --class btop btop"
+  },
   "language": {
     "ui": "en_US"
   },
