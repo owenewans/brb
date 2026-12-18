@@ -11,8 +11,12 @@ import (
 )
 
 // shell lays brb's part of the desktop over iNiR: the afk, VPN, microphone and dictation module, and two patches,
-// one to iNiR itself and one to its Material family. Both are applied with git, once; a patch that no longer fits
+// one to iNiR itself and one to its Material family. Both are applied with git. A patch that no longer fits
 // (iNiR updated under it) stops `brb apply` with the reason, instead of leaving half a shell.
+//
+// The patch that went in is kept in ~/.local/state/brb/shell. When brb's own patch changes, the kept one comes out
+// first and the new one goes in: without it the old lines could not be told from the shell's own, and a changed
+// patch fitted neither way.
 func shell(root, home string, dry bool) (bool, error) {
 	inir := filepath.Join(home, ".config/quickshell/inir")
 	family := filepath.Join(home, ".local/share/inir/plugins/ii")
@@ -20,14 +24,16 @@ func shell(root, home string, dry bool) (bool, error) {
 		fmt.Println("the shell is not installed yet, skipping its patches")
 		return false, nil
 	}
+	state := filepath.Join(home, ".local/state/brb/shell")
 	changed := false
 	for _, p := range []struct{ file, dir, strip string }{
 		{"shell/inir.patch", inir, "1"},
 		{"shell/ii.patch", family, "3"}, // the patch is made in inir-hub, where the family is families/ii
 	} {
 		patch := filepath.Join(root, p.file)
-		git := func(args ...string) error {
-			c := exec.Command("git", append([]string{"apply", "-p" + p.strip}, append(args, patch)...)...)
+		kept := filepath.Join(state, filepath.Base(p.file))
+		git := func(file string, args ...string) error {
+			c := exec.Command("git", append([]string{"apply", "-p" + p.strip}, append(args, file)...)...)
 			c.Dir = p.dir
 			var out bytes.Buffer
 			c.Stderr = &out
@@ -36,19 +42,47 @@ func shell(root, home string, dry bool) (bool, error) {
 			}
 			return nil
 		}
-		if git("--reverse", "--check") == nil {
-			continue // already in
+		keep := func() error {
+			b, err := os.ReadFile(patch)
+			if err != nil {
+				return err
+			}
+			return write(kept, b, 0o644)
 		}
-		if err := git("--check"); err != nil {
-			return changed, fmt.Errorf("%s does not fit %s any more (did the shell update?):\n%s", p.file, p.dir, err)
+		if git(patch, "--reverse", "--check") == nil { // already in
+			if !dry {
+				if err := keep(); err != nil {
+					return changed, err
+				}
+			}
+			continue
+		}
+		// an older patch of ours is in: it comes out first
+		old := git(kept, "--reverse", "--check") == nil
+		if !old {
+			if err := git(patch, "--check"); err != nil {
+				return changed, fmt.Errorf("%s does not fit %s any more (did the shell update?):\n%s", p.file, p.dir, err)
+			}
 		}
 		changed = true
 		if dry {
 			fmt.Println("~", p.file)
 			continue
 		}
-		if err := git(); err != nil {
+		if old {
+			if err := git(kept, "--reverse"); err != nil {
+				return changed, fmt.Errorf("%s: taking the old patch out: %w", p.file, err)
+			}
+			if err := git(patch, "--check"); err != nil {
+				_ = git(kept) // the old shell whole is better than half of the new one
+				return changed, fmt.Errorf("%s does not fit %s any more (did the shell update?):\n%s", p.file, p.dir, err)
+			}
+		}
+		if err := git(patch); err != nil {
 			return changed, fmt.Errorf("%s: %w", p.file, err)
+		}
+		if err := keep(); err != nil {
+			return changed, err
 		}
 		fmt.Println("applied", p.file)
 	}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -156,5 +157,87 @@ func TestSystem(t *testing.T) {
 	}
 	if fi, err := os.Stat(filepath.Join(dst, "etc/kernel.d/post-install/60-limine")); err != nil || fi.Mode()&0o111 == 0 {
 		t.Fatal("the limine hook is not executable")
+	}
+}
+
+// A patch of brb's that changed since it went in: the old one comes out, the new one goes in, the rest stays.
+func TestShellPatchChanges(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	root, home := t.TempDir(), t.TempDir()
+	inir := filepath.Join(home, ".config/quickshell/inir")
+	family := filepath.Join(home, ".local/share/inir/plugins/ii")
+	put := func(path, text string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(path string) string {
+		b, _ := os.ReadFile(path)
+		return string(b)
+	}
+	put(filepath.Join(inir, "shell.qml"), "one\ntwo\nthree\n")
+	put(filepath.Join(family, "Bar.qml"), "bar\n")
+	put(filepath.Join(root, "shell/brb/Afk.qml"), "afk\n")
+	patch := func(line string) string {
+		return "--- a/shell.qml\n+++ b/shell.qml\n@@ -1,3 +1,4 @@\n one\n two\n+" + line + "\n three\n"
+	}
+	put(filepath.Join(root, "shell/ii.patch"), "--- a/families/ii/Bar.qml\n+++ b/families/ii/Bar.qml\n@@ -1 +1,2 @@\n bar\n+brb\n")
+
+	put(filepath.Join(root, "shell/inir.patch"), patch("first"))
+	if changed, err := shell(root, home, false); err != nil || !changed {
+		t.Fatal(changed, err)
+	}
+	if got := read(filepath.Join(inir, "shell.qml")); got != "one\ntwo\nfirst\nthree\n" {
+		t.Fatalf("first: %q", got)
+	}
+	if changed, err := shell(root, home, false); err != nil || changed {
+		t.Fatal("the second run changed something:", changed, err)
+	}
+
+	put(filepath.Join(root, "shell/inir.patch"), patch("second"))
+	if changed, err := shell(root, home, true); err != nil || !changed {
+		t.Fatal("dry run:", changed, err)
+	}
+	if got := read(filepath.Join(inir, "shell.qml")); got != "one\ntwo\nfirst\nthree\n" {
+		t.Fatalf("the dry run wrote: %q", got)
+	}
+	if changed, err := shell(root, home, false); err != nil || !changed {
+		t.Fatal(changed, err)
+	}
+	if got := read(filepath.Join(inir, "shell.qml")); got != "one\ntwo\nsecond\nthree\n" {
+		t.Fatalf("second: %q", got)
+	}
+	if got := read(filepath.Join(family, "Bar.qml")); got != "bar\nbrb\n" {
+		t.Fatalf("the family: %q", got)
+	}
+
+	// the shell changed under the patch: it stops, and what was there stays whole
+	put(filepath.Join(root, "shell/inir.patch"), "--- a/shell.qml\n+++ b/shell.qml\n@@ -1,3 +1,4 @@\n one\n four\n+third\n three\n")
+	if _, err := shell(root, home, false); err == nil {
+		t.Fatal("a patch that does not fit went in")
+	}
+	if got := read(filepath.Join(inir, "shell.qml")); got != "one\ntwo\nsecond\nthree\n" {
+		t.Fatalf("after a patch that does not fit: %q", got)
+	}
+}
+
+func TestKeepShellBlock(t *testing.T) {
+	ours := "user_pref(\"a\", 1);\n"
+	block := "// iNiR colours: begin (rewritten by iNiR on every wallpaper change)\nuser_pref(\"ui.window\", \"#151515\");\n// iNiR colours: end\n"
+	if got := string(keepShellBlock([]byte(ours+block), []byte(ours))); got != ours+block {
+		t.Fatalf("the shell's lines are gone:\n%s", got)
+	}
+	changed := "user_pref(\"a\", 2);\n"
+	if got := string(keepShellBlock([]byte(ours+block), []byte(changed))); got != changed+block {
+		t.Fatalf("got:\n%s", got)
+	}
+	if got := string(keepShellBlock([]byte(ours), []byte(changed))); got != changed {
+		t.Fatalf("nothing to keep, but got:\n%s", got)
 	}
 }

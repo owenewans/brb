@@ -148,6 +148,8 @@ func lay(src, dst, saved string, p map[string]string, dry bool) ([]string, error
 			if err != nil {
 				return fmt.Errorf("%s: %w", to, err)
 			}
+		} else if exists {
+			want = keepShellBlock(have, want)
 		}
 		info, err := d.Info()
 		if err != nil {
@@ -190,6 +192,22 @@ func lay(src, dst, saved string, p map[string]string, dry bool) ([]string, error
 	return changed, nil
 }
 
+// The shell keeps lines of its own in one of these files, between two marks: the colours in Firefox's user.js, which
+// it rewrites on every wallpaper change. They stay as they are. Written without them, the file lost the colours until
+// the next wallpaper, and every apply said it had changed.
+var shellBlock = regexp.MustCompile(`(?ms)^// iNiR colours: begin.*?^// iNiR colours: end[^\n]*\n?`)
+
+func keepShellBlock(have, want []byte) []byte {
+	block := shellBlock.Find(have)
+	if block == nil || shellBlock.Match(want) {
+		return want
+	}
+	if len(want) > 0 && want[len(want)-1] != '\n' {
+		want = append(want, '\n')
+	}
+	return append(want, block...)
+}
+
 // after does what writing a file cannot. niri and zed reload their own
 // configs.
 func after(root string, p map[string]string, changed []string) error {
@@ -203,14 +221,25 @@ func after(root string, p map[string]string, changed []string) error {
 		exec.Command("fc-cache").Run()
 	}
 	// the shell does not reload its own files; a running one restarts
-	running := exec.Command("pgrep", "-x", "qs").Run() == nil
+	// iNiR runs its own build of quickshell, inir-shell; plain quickshell is qs
+	running := exec.Command("pgrep", "-x", "inir-shell").Run() == nil || exec.Command("pgrep", "-x", "qs").Run() == nil
 	if touched(".config/quickshell/inir/") && running {
 		exec.Command("inir", "restart").Run()
 	}
 	// the colour templates are filled in only when the wallpaper changes; setting the same one again fills in the new ones
 	if wall := currentWallpaper(); wall != "" && touched(".config/matugen/") {
 		if running {
-			exec.Command("inir", "wallpaperSelector", "set", wall).Run()
+			// a shell that has just restarted needs a few seconds before it answers
+			var err error
+			for range 20 {
+				if err = exec.Command("inir", "wallpaperSelector", "set", wall).Run(); err == nil {
+					break
+				}
+				time.Sleep(time.Second)
+			}
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "brb: colours: the shell does not answer; set the wallpaper again to fill in the new templates")
+			}
 		} else if err := renderColours(wall); err != nil {
 			// no shell yet (the installer): without this the prompt, Firefox and the rest wait for the first new wallpaper
 			fmt.Fprintln(os.Stderr, "brb: colours:", err)
