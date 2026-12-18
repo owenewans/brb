@@ -11,7 +11,7 @@ index f046909..aca4513 100644
  
          // Right sidebar widget toggles
 diff --git a/families/ii/ShellIiPanelsImpl.qml b/families/ii/ShellIiPanelsImpl.qml
-index 8c03927..87f561a 100644
+index 8c03927..f4082cd 100644
 --- a/families/ii/ShellIiPanelsImpl.qml
 +++ b/families/ii/ShellIiPanelsImpl.qml
 @@ -23,9 +23,16 @@ import qs.modules.common
@@ -31,6 +31,16 @@ index 8c03927..87f561a 100644
      readonly property bool equalizerEnabled: Config.ready
          && (Config.options?.enabledPanels ?? []).includes("iiEqualizer")
  
+@@ -281,7 +288,9 @@ Item {
+         PanelWindow {
+             id: dualSidebarBackdrop
+             required property var modelData
++            // brb: a pinned left sidebar is not something to click away: the windows beside it are for working in
+             readonly property bool leftPresented: GlobalStates.sidebarLeftOpen
++                && !(Config.options?.material?.sidebar?.left?.pinned ?? false)
+                 && GlobalStates.sidebarLeftPresentationOutput === (modelData?.name ?? "")
+             readonly property bool rightPresented: GlobalStates.sidebarRightOpen
+                 && GlobalStates.sidebarRightPresentationOutput === (modelData?.name ?? "")
 diff --git a/families/ii/bar/ActiveWindow.qml b/families/ii/bar/ActiveWindow.qml
 index 5a944f8..f2b7481 100644
 --- a/families/ii/bar/ActiveWindow.qml
@@ -658,7 +668,7 @@ index 57feeee..48db633 100644
      ]
  
 diff --git a/families/ii/sidebar/SidebarHost.qml b/families/ii/sidebar/SidebarHost.qml
-index 1a01c9f..ff91633 100644
+index 1a01c9f..c1eb3f7 100644
 --- a/families/ii/sidebar/SidebarHost.qml
 +++ b/families/ii/sidebar/SidebarHost.qml
 @@ -36,6 +36,11 @@ Scope {
@@ -712,10 +722,9 @@ index 1a01c9f..ff91633 100644
          implicitWidth: Math.ceil(root.effectiveSidebarWidth)
          WlrLayershell.namespace: root.isLeftEdge
              ? "quickshell:sidebarLeft" : "quickshell:sidebarRight"
--        WlrLayershell.layer: WlrLayer.Overlay
 +        // pinned it reserves its width, and the compositor places reserving surfaces layer by layer from the top one:
 +        // on the overlay layer it came before the bar, which then started beside it
-+        WlrLayershell.layer: root.rolePinned && root.roleOpen ? WlrLayer.Top : WlrLayer.Overlay
+         WlrLayershell.layer: WlrLayer.Overlay
          WlrLayershell.keyboardFocus: PolkitService.active ? WlrKeyboardFocus.None : ShellEditSession.active
 -            || !root.roleOpen || root.roleHoldOpen
 +            || !root.roleOpen || (root.roleHoldOpen && !root.rolePinned)
@@ -726,7 +735,18 @@ index 1a01c9f..ff91633 100644
              : WlrKeyboardFocus.Exclusive
          color: "transparent"
          // A closed transparent Overlay surface still prevents direct scanout.
-@@ -808,6 +825,11 @@ Scope {
+@@ -780,7 +797,9 @@ Scope {
+             ? sidebarEditInputRegion
+             : !root.roleOpen
+                 ? (root.edgeOpenEnabled ? sidebarEdgeOpenRegion : emptySidebarInputRegion)
+-            : root.roleHoldOpen || root.otherRoleOpen
++            // pinned, the window is the panel and nothing more, so all of it takes the pointer: opened under the
++            // region below, the panel got no clicks at all (not even the one that unpins it)
++            : (root.roleHoldOpen && !root.rolePinned) || root.otherRoleOpen
+                 ? sidebarInputRegion : null
+ 
+         CompositorFocusGrab {
+@@ -808,6 +827,11 @@ Scope {
          Loader {
              id: sidebarContentLoader
  
