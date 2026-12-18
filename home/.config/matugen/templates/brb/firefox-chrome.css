@@ -19,8 +19,9 @@
   --chrome-content-separator-color: transparent !important;
 }
 
-/* Only force the desktop chrome colours when no WebExtension theme (e.g. Adaptive Tab Bar Color) is active. */
-:root:not([lwtheme]) {
+/* Force desktop chrome colours when no WebExtension theme is active, or on New Tab / blank pages
+   where Adaptive Tab Bar Color falls back to Firefox's default purple-grey. */
+:root:is(:not([lwtheme]), :has(#urlbar[pageproxystate="invalid"]:not([usertyping]))) {
   --arrowpanel-background: var(--m-high) !important;
   --arrowpanel-color: var(--m-fg) !important;
   --panel-background: var(--m-high) !important;
@@ -48,7 +49,7 @@
   border: none !important; box-shadow: none !important;
 }
 
-:root:not([lwtheme]) :is(#navigator-toolbox, #nav-bar, #PersonalToolbar, #TabsToolbar, #sidebar-main, #sidebar-box, #browser, #tabbrowser-tabbox) {
+:root:is(:not([lwtheme]), :has(#urlbar[pageproxystate="invalid"]:not([usertyping]))) :is(#navigator-toolbox, #nav-bar, #PersonalToolbar, #TabsToolbar, #sidebar-main, #sidebar-box, #browser, #tabbrowser-tabbox) {
   background: var(--m-bg) !important; color: var(--m-fg) !important;
 }
 
@@ -58,17 +59,18 @@
 /* Tabs are pills; the one in front is filled. */
 #TabsToolbar { padding: 4px 6px 0 !important; }
 .tab-background { border-radius: 16px !important; box-shadow: none !important; outline: none !important; margin-block: 2px !important; }
-:root:not([lwtheme]) .tab-background[selected], :root:not([lwtheme]) .tab-background:is([selected], [multiselected]) { background: var(--m-sel) !important; }
-:root:not([lwtheme]) .tabbrowser-tab:hover .tab-background:not([selected]) { background: var(--m-box) !important; }
-:root:not([lwtheme]) .tabbrowser-tab:not([selected]) .tab-label { color: var(--m-dim) !important; }
+:root:is(:not([lwtheme]), :has(#urlbar[pageproxystate="invalid"]:not([usertyping]))) .tab-background[selected],
+:root:is(:not([lwtheme]), :has(#urlbar[pageproxystate="invalid"]:not([usertyping]))) .tab-background:is([selected], [multiselected]) { background: var(--m-sel) !important; }
+:root:is(:not([lwtheme]), :has(#urlbar[pageproxystate="invalid"]:not([usertyping]))) .tabbrowser-tab:hover .tab-background:not([selected]) { background: var(--m-box) !important; }
+:root:is(:not([lwtheme]), :has(#urlbar[pageproxystate="invalid"]:not([usertyping]))) .tabbrowser-tab:not([selected]) .tab-label { color: var(--m-dim) !important; }
 .tabbrowser-tab:not([selected], :hover) .tab-close-button { display: none !important; }
 .tab-close-button { border-radius: 50% !important; }
 #tabbrowser-tabs { border-inline-start: none !important; }
 
 /* The address field is a search bar of the shell: filled, round, no outline. */
 #urlbar-background, .urlbar-background { border: none !important; outline: none !important; border-radius: 17px !important; box-shadow: none !important; }
-:root:not([lwtheme]) :is(#urlbar-background, .urlbar-background) { background: var(--m-box) !important; }
-:root:not([lwtheme]) :is(#urlbar[focused] .urlbar-background, #urlbar[open] .urlbar-background) { background: var(--m-high) !important; }
+:root:is(:not([lwtheme]), :has(#urlbar[pageproxystate="invalid"]:not([usertyping]))) :is(#urlbar-background, .urlbar-background) { background: var(--m-box) !important; }
+:root:is(:not([lwtheme]), :has(#urlbar[pageproxystate="invalid"]:not([usertyping]))) :is(#urlbar[focused] .urlbar-background, #urlbar[open] .urlbar-background) { background: var(--m-high) !important; }
 #urlbar[open] .urlbar-background { border-radius: 20px !important; box-shadow: 0 8px 24px rgba(0, 0, 0, .4) !important; }
 .urlbarView-row-inner { border-radius: 14px !important; }
 .urlbarView-row[selected] > .urlbarView-row-inner { background: var(--m-sel) !important; color: var(--m-onsel) !important; }
