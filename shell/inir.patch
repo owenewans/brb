@@ -1,9 +1,13 @@
 diff --git a/GlobalStates.qml b/GlobalStates.qml
-index cd62223..9c3001f 100644
+index cd62223..0ef051e 100644
 --- a/GlobalStates.qml
 +++ b/GlobalStates.qml
-@@ -32,6 +32,9 @@ Singleton {
+@@ -30,8 +30,13 @@ Singleton {
+     // (backdrop click / focus loss) and yield keyboard focus — e.g. the InnerTune
+     // device-flow login, where the user must type a code into an external browser.
      property bool sidebarLeftHoldOpen: false
++    // brb: the pinned panel has the keyboard for itself (a key or the moon brought it up) until that is over
++    property bool sidebarLeftKeyGrab: false
      property bool aiChatDetached: false
      property bool sidebarRightOpen: false
 +    property bool vpnPanelOpen: false
@@ -276,7 +280,7 @@ index 41ea95c..deb2b00 100644
                                  implicitSize: 18
                              }
 diff --git a/modules/shared/clipboard/ClipboardPanel.qml b/modules/shared/clipboard/ClipboardPanel.qml
-index b898395..49012b2 100644
+index b898395..c422758 100644
 --- a/modules/shared/clipboard/ClipboardPanel.qml
 +++ b/modules/shared/clipboard/ClipboardPanel.qml
 @@ -754,6 +754,16 @@ Scope {
@@ -1050,6 +1054,29 @@ index e52b1be..5d17dbe 100644
          /// Add a WireGuard `.conf` or OpenVPN `.ovpn` file as a NetworkManager profile; with no path, open the file
          /// chooser (*Import a file…* in the card)
          function importFile(path: string): string {
+diff --git a/services/deferred/HyprlandXkb.qml b/services/deferred/HyprlandXkb.qml
+index 49804c8..51377ff 100644
+--- a/services/deferred/HyprlandXkb.qml
++++ b/services/deferred/HyprlandXkb.qml
+@@ -81,11 +81,16 @@ Singleton {
+         }
+     }
+ 
++    // brb: a virtual keyboard (wtype pasting dictated words) brings a keymap of its own for a moment; niri reports it
++    // as new layouts and takes it back right after. A new set of layouts waits a moment before it counts, or the
++    // indicator blinks and the on-screen keyboard's layout is rewritten on every paste. Switching between the
++    // layouts you have is still instant.
++    Timer { id: settle; interval: 120; onTriggered: root.syncFromNiri() }
+     Connections {
+         target: NiriService
+         enabled: CompositorService.isNiri
+-        function onKeyboardLayoutNamesChanged() { root.syncFromNiri(); }
+-        function onCurrentKeyboardLayoutIndexChanged() { root.syncFromNiri(); }
++        function onKeyboardLayoutNamesChanged() { settle.restart(); }
++        function onCurrentKeyboardLayoutIndexChanged() { if (!settle.running) root.syncFromNiri(); }
+     }
+ 
+     Component.onCompleted: {
 diff --git a/services/deferred/NiriKeybinds.qml b/services/deferred/NiriKeybinds.qml
 index c4272c9..5cbf7d5 100644
 --- a/services/deferred/NiriKeybinds.qml

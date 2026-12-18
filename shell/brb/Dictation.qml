@@ -78,11 +78,25 @@ Singleton {
             return
         }
         const now = NiriService.activeWindow
-        const there = now && now.id === root._window?.id
-        const keys = !there ? "" : ["kitty", "foot", "footclient", "btop"].includes(now.app_id)
+        // No window has the keyboard when a panel of the shell has it. afk's own takes the words as they are;
+        // any other field of the shell (the search, the quick ask) gets them the way a window does, by its paste key.
+        // This used to count as "another window", so words said into afk only ever reached the clipboard.
+        if (!now && !root._window && GlobalStates.sidebarLeftOpen && Afk.watching) {
+            Afk.heard(text)
+            root.message = ""
+            hide.interval = 700
+            root.phase = "done"
+            hide.restart()
+            return
+        }
+        const panel = !now && (GlobalStates.sidebarLeftOpen || GlobalStates.sidebarRightOpen || GlobalStates.overviewOpen
+            || GlobalStates.afkSpotlightOpen || GlobalStates.afkTransformOpen || GlobalStates.clipboardOpen)
+        const there = now ? now.id === root._window?.id : !root._window && panel
+        const keys = !there ? "" : now && ["kitty", "foot", "footclient", "btop"].includes(now.app_id)
             ? "wtype -M ctrl -M shift -k v -m shift -m ctrl" : "wtype -M ctrl -k v -m ctrl"
         Quickshell.execDetached(["sh", "-c", `printf %s "$1" | wl-copy --type text/plain; sleep .05; ${keys}`, "sh", text])
-        root.message = there ? "" : Translation.tr("Another window is in front, so it is in the clipboard")
+        root.message = there ? "" : now || root._window ? Translation.tr("Another window is in front, so it is in the clipboard")
+            : Translation.tr("Nothing to type into, so it is in the clipboard")
         hide.interval = there ? 700 : 3500
         root.phase = "done"
         hide.restart()
@@ -124,6 +138,14 @@ Singleton {
         function start(): void { root.start() }
         function stop(): void { root.stop() }
         function cancel(): void { root.cancel() }
+        // Put this text where dictated words would go: into the window in front
+        function paste(text: string): void {
+            if (root.active) return
+            root._handler = null
+            root._window = NiriService.activeWindow
+            root.phase = "reading"
+            root._heard(text)
+        }
         function status(): string { return JSON.stringify({ phase: root.phase, message: root.message }) }
     }
 }

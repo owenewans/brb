@@ -7,7 +7,7 @@
     "discord": "vesktop",
     "manageUser": "inir settings",
     "taskManager": "kitty -1 --class btop btop",
-    "terminal": "kitty -1",
+    "terminal": "kitty",
     "browser": "firefox",
     "bluetooth": "blueman-manager",
     "network": "nm-connection-editor",
@@ -31,7 +31,6 @@
         "migrated": true,
         "left": [
           "leftSidebarButton",
-          "afk",
           "activeWindow"
         ],
         "centerLeft": [
@@ -39,6 +38,7 @@
           "media"
         ],
         "center": [
+          "afk",
           "workspaces"
         ],
         "centerRight": [
@@ -66,10 +66,12 @@
         "showPerformanceProfileToggle": false
       },
       "tray": {
-        "monochromeIcons": false
+        "monochromeIcons": false,
+        "invertPinnedItems": false
       },
       "workspaces": {
-        "monochromeIcons": false
+        "monochromeIcons": false,
+        "scrollSteps": 1
       }
     },
     "dock": {
@@ -124,6 +126,9 @@
         "showBrightness": true,
         "showVolume": true,
         "showMic": true
+      },
+      "widgets": {
+        "enable": false
       }
     }
   },
@@ -207,7 +212,8 @@
     "iiSidebarLeft",
     "iiSidebarRight",
     "iiWallpaperSelector",
-    "iiClipboard"
+    "iiClipboard",
+    "iiVerticalBar"
   ],
   "search": {
     "globalActions": {

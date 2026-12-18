@@ -1,3 +1,15 @@
+diff --git a/families/ii/MaterialConfigSchema.qml b/families/ii/MaterialConfigSchema.qml
+index f046909..aca4513 100644
+--- a/families/ii/MaterialConfigSchema.qml
++++ b/families/ii/MaterialConfigSchema.qml
+@@ -579,6 +579,7 @@ JsonObject {
+             // Stable ids keep disabled tabs in their chosen position so
+             // re-enabling a feature restores it where the user placed it.
+             property list<string> tabOrder: ["widgets", "ai", "translator", "anime", "animeSchedule", "wallhaven", "news", "ytmusic", "tools", "software"]
++            property bool pinned: false // brb: the panel stays open beside the windows, which make room for it
+         }
+ 
+         // Right sidebar widget toggles
 diff --git a/families/ii/ShellIiPanelsImpl.qml b/families/ii/ShellIiPanelsImpl.qml
 index 8c03927..87f561a 100644
 --- a/families/ii/ShellIiPanelsImpl.qml
@@ -111,17 +123,15 @@ index 684551e..2eeb660 100644
                      Layout.rightMargin: reveal ? indicatorsRowLayout.realSpacing : 0
                      Behavior on Layout.rightMargin {
 diff --git a/families/ii/bar/BarModules.qml b/families/ii/bar/BarModules.qml
-index ca705a6..d97c0d5 100644
+index ca705a6..bb40eb6 100644
 --- a/families/ii/bar/BarModules.qml
 +++ b/families/ii/bar/BarModules.qml
-@@ -26,15 +26,15 @@ Singleton {
-     // ─── Classic (five zones) ───────────────────────────────────────────
-     readonly property var classicZones: ["left", "centerLeft", "center", "centerRight", "right"]
+@@ -28,13 +28,13 @@ Singleton {
      readonly property var classicDefaults: ({
--        left: ["leftSidebarButton", "activeWindow"],
-+        left: ["leftSidebarButton", "afk", "activeWindow"],
+         left: ["leftSidebarButton", "activeWindow"],
          centerLeft: ["resources", "media"],
-         center: ["workspaces"],
+-        center: ["workspaces"],
++        center: ["afk", "workspaces"],
          centerRight: ["clock", "utilButtons", "battery"],
 -        right: ["rightSidebarButton", "tray", "timer", "shellUpdate", "spacer", "weather"],
 +        right: ["rightSidebarButton", "vpn", "mic", "tray", "timer", "shellUpdate", "spacer", "weather"],
@@ -195,6 +205,100 @@ index 78d8b13..344a9b2 100644
                  anchors.centerIn: parent
                  source: appIcon.source
                  implicitSize: Math.min(48, parent.width * 0.4)
+diff --git a/families/ii/bar/HyprlandXkbIndicator.qml b/families/ii/bar/HyprlandXkbIndicator.qml
+index 7909191..e711f9c 100644
+--- a/families/ii/bar/HyprlandXkbIndicator.qml
++++ b/families/ii/bar/HyprlandXkbIndicator.qml
+@@ -13,6 +13,48 @@ Loader {
+     Layout.preferredWidth: active && item ? item.implicitWidth : 0
+     Layout.preferredHeight: active && item ? item.implicitHeight : 0
+ 
++    // brb: the layout as the flag of its country, in the scheme's colour like every other icon of the shell.
++    // A layout that has no country (Esperanto, one of your own) stays as its letters.
++    component LayoutMark: Item {
++        id: mark
++        property bool stacked: false
++        property color color: Appearance.colors.colOnSurfaceVariant
++        readonly property string code: (KeyboardIndicators.currentLayoutCode ?? "").toLowerCase().split(/[^a-z_]/)[0]
++        readonly property string country: ({ latam: "mx", ara: "sa", epo: "", brai: "" })[mark.code]
++            ?? (/^[a-z]{2}$/.test(mark.code) ? mark.code : "")
++        readonly property string flag: mark.country.length === 2
++            ? String.fromCodePoint(0x1F1E6 + mark.country.charCodeAt(0) - 97, 0x1F1E6 + mark.country.charCodeAt(1) - 97) : ""
++        implicitWidth: mark.flag ? flagText.implicitWidth : letters.implicitWidth
++        implicitHeight: mark.flag ? flagText.implicitHeight : letters.implicitHeight
++        opacity: KeyboardIndicators.layoutVisible ? 1 : 0
++        visible: opacity > 0
++        Behavior on opacity {
++            enabled: Appearance.animationsEnabled
++            NumberAnimation { duration: Appearance.animation.elementMoveFast.duration; easing.type: Appearance.animation.elementMoveFast.type; easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve }
++        }
++        Text {
++            id: flagText
++            visible: mark.flag !== ""
++            anchors.centerIn: parent
++            text: mark.flag
++            font.family: "Twemoji"
++            font.pixelSize: Appearance.font.pixelSize.larger - 2
++            renderType: Text.NativeRendering
++            layer.enabled: Config.options?.appearance?.tintAppIcons ?? true
++            layer.effect: AppTintEffect {}
++        }
++        StyledText {
++            id: letters
++            visible: mark.flag === ""
++            anchors.centerIn: parent
++            horizontalAlignment: Text.AlignHCenter
++            text: mark.stacked ? KeyboardIndicators.currentLayoutCodeMultiline : KeyboardIndicators.currentLayoutCodeInline
++            font.pixelSize: !mark.stacked ? Appearance.font.pixelSize.small
++                : text.includes("\n") ? Appearance.font.pixelSize.smallie : Appearance.font.pixelSize.smaller
++            color: mark.color
++        }
++    }
++
+     sourceComponent: Item {
+         implicitWidth: root.vertical ? indicatorColumn.implicitWidth : indicatorRow.implicitWidth
+         implicitHeight: root.vertical ? indicatorColumn.implicitHeight : indicatorRow.implicitHeight
+@@ -49,18 +91,7 @@ Loader {
+                 }
+             }
+ 
+-            StyledText {
+-                opacity: KeyboardIndicators.layoutVisible ? 1 : 0
+-                visible: opacity > 0
+-                horizontalAlignment: Text.AlignHCenter
+-                text: KeyboardIndicators.currentLayoutCodeInline
+-                font.pixelSize: Appearance.font.pixelSize.small
+-                color: root.color
+-                Behavior on opacity {
+-                    enabled: Appearance.animationsEnabled
+-                    NumberAnimation { duration: Appearance.animation.elementMoveFast.duration; easing.type: Appearance.animation.elementMoveFast.type; easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve }
+-                }
+-            }
++            LayoutMark { color: root.color }
+         }
+ 
+         Column {
+@@ -97,17 +128,10 @@ Loader {
+                 }
+             }
+ 
+-            StyledText {
+-                opacity: KeyboardIndicators.layoutVisible ? 1 : 0
+-                visible: opacity > 0
+-                horizontalAlignment: Text.AlignHCenter
+-                text: KeyboardIndicators.currentLayoutCodeMultiline
+-                font.pixelSize: text.includes("\n") ? Appearance.font.pixelSize.smallie : Appearance.font.pixelSize.smaller
++            LayoutMark {
++                stacked: true
+                 color: root.color
+-                Behavior on opacity {
+-                    enabled: Appearance.animationsEnabled
+-                    NumberAnimation { duration: Appearance.animation.elementMoveFast.duration; easing.type: Appearance.animation.elementMoveFast.type; easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve }
+-                }
++                anchors.horizontalCenter: parent.horizontalCenter
+             }
+         }
+     }
 diff --git a/families/ii/bar/LeftSidebarButton.qml b/families/ii/bar/LeftSidebarButton.qml
 index 2db3d85..75eb0f0 100644
 --- a/families/ii/bar/LeftSidebarButton.qml
@@ -251,6 +355,115 @@ index b260ed1..0f57c7e 100644
          ? maxMediaWidth
          : Math.min(rowLayout.implicitWidth + rowLayout.spacing * 2, maxMediaWidth)
      implicitHeight: Appearance.sizes.barHeight
+diff --git a/families/ii/bar/NotificationUnreadCount.qml b/families/ii/bar/NotificationUnreadCount.qml
+index 981b39f..5b9786e 100644
+--- a/families/ii/bar/NotificationUnreadCount.qml
++++ b/families/ii/bar/NotificationUnreadCount.qml
+@@ -3,66 +3,57 @@ import qs.services
+ import qs.modules.common
+ import qs.modules.common.widgets
+ 
+-MaterialSymbol {
++// brb: the bell with its number beside it, on one line. The number used to sit on the bell and hid half of it.
++Item {
+     id: root
+-    readonly property bool showUnreadCount: Config.options.material.bar.indicators.notifications.showUnreadCount
+-    text: Notifications.silent ? "notifications_paused" : "notifications"
+-    iconSize: Appearance.font.pixelSize.larger
+-    color: rightSidebarButton.colText
++    readonly property bool showUnreadCount: Config.options?.material?.bar?.indicators?.notifications?.showUnreadCount ?? true
++    readonly property bool counting: !Notifications.silent && Notifications.unread > 0
++    property color color: rightSidebarButton.colText
+ 
+-    Rectangle {
+-        id: notifPing
+-        readonly property real badgeHeight: root.showUnreadCount ? Math.max(notificationCounterText.implicitHeight + 2, 8) : 8
+-
+-        opacity: !Notifications.silent && Notifications.unread > 0 ? 1 : 0
+-        visible: opacity > 0
+-        anchors {
+-            right: parent.right
+-            top: parent.top
+-            rightMargin: root.showUnreadCount ? 0 : 1
+-            topMargin: root.showUnreadCount ? 0 : 3
+-        }
+-        radius: Appearance.inirEverywhere ? Appearance.inir.roundingSmall : Math.min(width, height) / 2
+-        color: Appearance.inirEverywhere ? Appearance.inir.colPrimary : Appearance.colors.colOnLayer0
+-        z: 1
++    implicitHeight: bell.implicitHeight
++    implicitWidth: bell.implicitWidth + (root.counting ? badge.gap + badge.width : 0)
++    Behavior on implicitWidth {
++        enabled: Appearance.animationsEnabled
++        animation: NumberAnimation { duration: Appearance.animation.elementResize.duration; easing.type: Appearance.animation.elementResize.type; easing.bezierCurve: Appearance.animation.elementResize.bezierCurve }
++    }
+ 
+-        implicitHeight: badgeHeight
+-        implicitWidth: root.showUnreadCount ? Math.max(badgeHeight, notificationCounterText.implicitWidth + 6) : badgeHeight
++    MaterialSymbol {
++        id: bell
++        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
++        text: Notifications.silent ? "notifications_paused" : "notifications"
++        iconSize: Appearance.font.pixelSize.larger
++        color: root.color
++    }
+ 
++    Rectangle {
++        id: badge
++        readonly property int gap: root.showUnreadCount ? 3 : 1
++        // an even height keeps the digits on whole pixels, in the middle
++        readonly property int side: root.showUnreadCount ? 2 * Math.ceil((counter.implicitHeight + 1) / 2) : 6
++        anchors { left: bell.right; leftMargin: badge.gap; verticalCenter: parent.verticalCenter }
++        height: badge.side
++        width: root.showUnreadCount ? Math.max(badge.side, Math.ceil(counter.implicitWidth) + 6) : badge.side
++        radius: Appearance.inirEverywhere ? Appearance.inir.roundingSmall : height / 2
++        color: Appearance.inirEverywhere ? Appearance.inir.colPrimary : root.color
++        opacity: root.counting ? 1 : 0
++        visible: opacity > 0
+         Behavior on opacity {
+             enabled: Appearance.animationsEnabled
+             animation: NumberAnimation { duration: Appearance.animation.elementMoveFast.duration; easing.type: Appearance.animation.elementMoveFast.type; easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve }
+         }
+-        Behavior on implicitWidth {
+-            enabled: Appearance.animationsEnabled
+-            animation: NumberAnimation { duration: Appearance.animation.elementResize.duration; easing.type: Appearance.animation.elementResize.type; easing.bezierCurve: Appearance.animation.elementResize.bezierCurve }
+-        }
+-        Behavior on implicitHeight {
+-            enabled: Appearance.animationsEnabled
+-            animation: NumberAnimation { duration: Appearance.animation.elementResize.duration; easing.type: Appearance.animation.elementResize.type; easing.bezierCurve: Appearance.animation.elementResize.bezierCurve }
+-        }
+-        Behavior on anchors.rightMargin {
+-            enabled: Appearance.animationsEnabled
+-            animation: NumberAnimation { duration: Appearance.animation.elementMoveFast.duration; easing.type: Appearance.animation.elementMoveFast.type; easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve }
+-        }
+-        Behavior on anchors.topMargin {
+-            enabled: Appearance.animationsEnabled
+-            animation: NumberAnimation { duration: Appearance.animation.elementMoveFast.duration; easing.type: Appearance.animation.elementMoveFast.type; easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve }
+-        }
+ 
+         StyledText {
+-            id: notificationCounterText
+-            opacity: root.showUnreadCount ? 1 : 0
+-            visible: opacity > 0
++            id: counter
++            visible: root.showUnreadCount
+             anchors.centerIn: parent
++            // digits have nothing below the line: the middle of the text box is a pixel above theirs
++            anchors.verticalCenterOffset: 1
++            horizontalAlignment: Text.AlignHCenter
+             font.pixelSize: Appearance.font.pixelSize.smallest
++            font.weight: Font.DemiBold
++            font.features: ({ "tnum": 1 })
+             color: Appearance.inirEverywhere ? Appearance.inir.colOnPrimary : Appearance.colors.colLayer0
+-            text: root.showUnreadCount ? Notifications.unread : ""
+-
+-            Behavior on opacity {
+-                enabled: Appearance.animationsEnabled
+-                animation: NumberAnimation { duration: Appearance.animation.elementMoveFast.duration; easing.type: Appearance.animation.elementMoveFast.type; easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve }
+-            }
++            text: Notifications.unread > 99 ? "99+" : Notifications.unread
+         }
+     }
+ }
 diff --git a/families/ii/bar/Resources.qml b/families/ii/bar/Resources.qml
 index e654267..fa7c768 100644
 --- a/families/ii/bar/Resources.qml
@@ -316,10 +529,41 @@ index 2fdef11..16563b7 100644
              sourceComponent: CircleUtilButton {
                  id: micButton
 diff --git a/families/ii/bar/Workspaces.qml b/families/ii/bar/Workspaces.qml
-index d646565..7b8f224 100644
+index d646565..015faa5 100644
 --- a/families/ii/bar/Workspaces.qml
 +++ b/families/ii/bar/Workspaces.qml
-@@ -641,6 +641,8 @@ Item {
+@@ -312,7 +312,9 @@ Item {
+         anchors.fill: parent
+         acceptedButtons: Qt.BackButton
+         
+-        property int wheelStepCounter: 0
++        // brb: the wheel's travel is counted, not its events: one notch (120) is one step, and a touchpad or a
++        // free-spinning wheel adds up to the same. Counting events made a mouse need several notches for one step.
++        property real wheelTravel: 0
+         readonly property int wheelStepsRequired: root.scrollSteps
+         
+         onPressed: (event) => {
+@@ -322,14 +324,15 @@ Item {
+         }
+         
+         onWheel: (event) => {
+-            wheelStepCounter += 1
+-            if (wheelStepCounter < wheelStepsRequired) return
+-            wheelStepCounter = 0
+             const deltaX = event.angleDelta.x
+             const deltaY = event.angleDelta.y
+             let delta = deltaX !== 0 ? deltaX : -deltaY
+             if (delta === 0) return
+-            
++            if ((wheelTravel > 0) !== (delta > 0)) wheelTravel = 0
++            wheelTravel += delta
++            if (Math.abs(wheelTravel) < 120 * wheelStepsRequired) return
++            wheelTravel = 0
++
+             if (root.invertScroll) delta = -delta
+             const direction = delta > 0 ? 1 : -1
+ 
+@@ -641,6 +644,8 @@ Item {
                              1 : workspaceButtonBackground.biggestWindow ? workspaceIconOpacityShrinked : 0
                              visible: opacity > 0
                          IconImage {
@@ -328,7 +572,7 @@ index d646565..7b8f224 100644
                              id: mainAppIcon
                              anchors.bottom: parent.bottom
                              anchors.right: parent.right
-@@ -831,6 +833,8 @@ Item {
+@@ -831,6 +836,8 @@ Item {
                          visible: true
  
                          IconImage {
@@ -414,7 +658,7 @@ index 57feeee..48db633 100644
      ]
  
 diff --git a/families/ii/sidebar/SidebarHost.qml b/families/ii/sidebar/SidebarHost.qml
-index 1a01c9f..ac6a257 100644
+index 1a01c9f..ff91633 100644
 --- a/families/ii/sidebar/SidebarHost.qml
 +++ b/families/ii/sidebar/SidebarHost.qml
 @@ -36,6 +36,11 @@ Scope {
@@ -429,15 +673,71 @@ index 1a01c9f..ac6a257 100644
      // Temporary editor mapping is deliberately independent from
      // `_sidebarShown`. That flag belongs only to semantic open/close animation
      // state; sharing it makes the next real opening skip its configured pose.
-@@ -602,7 +607,7 @@ Scope {
+@@ -51,8 +56,12 @@ Scope {
+     readonly property int edgeOpenWidth: Math.max(1,
+         Config.options?.material?.sidebar?.edgeOpen?.regionWidth ?? 2)
+     property bool edgeRevealTransient: false
++    // brb: pinned, the feature sidebar stays open beside the windows. They make room for it, a click outside it
++    // goes to them, and it has the keyboard when it was called up or clicked into, not all the time.
++    readonly property bool rolePinned: root.featureRole
++        && (Config.options?.material?.sidebar?.left?.pinned ?? false)
+     readonly property bool roleHoldOpen: root.featureRole
+-        && GlobalStates.sidebarLeftHoldOpen
++        && (GlobalStates.sidebarLeftHoldOpen || root.rolePinned)
+     readonly property bool roleExpanded: root.featureRole
+         && GlobalStates.sidebarLeftExpanded
+     readonly property var roleLayoutState: ShellLayoutController.currentState(
+@@ -112,6 +121,9 @@ Scope {
+     onRoleOpenChanged: Qt.callLater(() => {
+         if (!root.roleOpen)
+             root.edgeRevealTransient = false
++        // opened, the pinned panel has the keyboard, however it was opened; see rolePinned
++        if (root.featureRole)
++            GlobalStates.sidebarLeftKeyGrab = root.roleOpen
+         root.syncPresentation()
+         root.reportRuntime()
+     })
+@@ -588,7 +600,9 @@ Scope {
+             root.setRoleOpen(false)
+         }
+ 
+-        exclusiveZone: root.framed ? -1 : 0
++        exclusiveZone: root.framed ? -1
++            : root.rolePinned && root.roleOpen
++                ? Math.round(root.effectiveSidebarWidth - Appearance.sizes.elevationMargin) : 0
+         margins {
+             top: root.framedTop
+             bottom: root.framedBottom
+@@ -598,11 +612,14 @@ Scope {
+         implicitWidth: Math.ceil(root.effectiveSidebarWidth)
+         WlrLayershell.namespace: root.isLeftEdge
+             ? "quickshell:sidebarLeft" : "quickshell:sidebarRight"
+-        WlrLayershell.layer: WlrLayer.Overlay
++        // pinned it reserves its width, and the compositor places reserving surfaces layer by layer from the top one:
++        // on the overlay layer it came before the bar, which then started beside it
++        WlrLayershell.layer: root.rolePinned && root.roleOpen ? WlrLayer.Top : WlrLayer.Overlay
          WlrLayershell.keyboardFocus: PolkitService.active ? WlrKeyboardFocus.None : ShellEditSession.active
-             || !root.roleOpen || root.roleHoldOpen
+-            || !root.roleOpen || root.roleHoldOpen
++            || !root.roleOpen || (root.roleHoldOpen && !root.rolePinned)
              ? WlrKeyboardFocus.None
 -            : root.otherRoleOpen ? WlrKeyboardFocus.OnDemand
-+            : root.otherRoleOpen || root.overlayOnTop ? WlrKeyboardFocus.OnDemand
++            : root.otherRoleOpen || root.overlayOnTop
++                || (root.rolePinned && !GlobalStates.sidebarLeftKeyGrab) ? WlrKeyboardFocus.OnDemand
              : WlrKeyboardFocus.Exclusive
          color: "transparent"
          // A closed transparent Overlay surface still prevents direct scanout.
+@@ -808,6 +825,11 @@ Scope {
+         Loader {
+             id: sidebarContentLoader
+ 
++            HoverHandler {
++                enabled: root.rolePinned
++                onHoveredChanged: if (!hovered) GlobalStates.sidebarLeftKeyGrab = false
++            }
++
+             property bool _everMounted: false
+             property real animTranslateX: root.isLeftEdge
+                 ? -(root.effectiveSidebarWidth + Appearance.sizes.hyprlandGapsOut)
 diff --git a/families/ii/sidebarLeft/SidebarLeft.qml b/families/ii/sidebarLeft/SidebarLeft.qml
 index 392efb0..f7c5591 100644
 --- a/families/ii/sidebarLeft/SidebarLeft.qml
@@ -470,7 +770,7 @@ index 392efb0..f7c5591 100644
                  anchors.margins: 8
              }
 diff --git a/families/ii/sidebarLeft/SidebarLeftContent.qml b/families/ii/sidebarLeft/SidebarLeftContent.qml
-index 3af010d..e2eb670 100644
+index 3af010d..9567da4 100644
 --- a/families/ii/sidebarLeft/SidebarLeftContent.qml
 +++ b/families/ii/sidebarLeft/SidebarLeftContent.qml
 @@ -20,6 +20,7 @@ import Quickshell
@@ -537,7 +837,27 @@ index 3af010d..e2eb670 100644
          })
      }
      Connections {
-@@ -800,7 +809,7 @@ Item {
+@@ -592,7 +601,8 @@ Item {
+             anchors.fill: parent
+             anchors.margins: sidebarPadding
+             anchors.topMargin: sidebarLeftBackground.angelEverywhere ? sidebarPadding + 4
+-                : sidebarLeftBackground.inirEverywhere ? sidebarPadding + 6 : sidebarPadding - 4
++                : sidebarLeftBackground.inirEverywhere ? sidebarPadding + 6
++                : toolbarContainer.visible ? sidebarPadding - 4 : sidebarPadding
+             spacing: sidebarLeftBackground.angelEverywhere ? sidebarPadding + 2
+                 : sidebarLeftBackground.inirEverywhere ? sidebarPadding + 4 : sidebarPadding
+ 
+@@ -653,7 +663,8 @@ Item {
+                 implicitHeight: tabBar.implicitHeight + padding * 2
+                 transparent: Appearance.zzzEverywhere || Appearance.auroraEverywhere || Appearance.inirEverywhere
+                     || (Appearance.editorialEverywhere && Appearance.editorial.glassActive)
+-                visible: !root.pluginViewActive
++                // brb: one tab is not a choice, so it gets no bar
++                visible: !root.pluginViewActive && root.tabButtonList.length > 1
+ 
+                 ToolbarTabBar {
+                     id: tabBar
+@@ -800,7 +811,7 @@ Item {
                              sourceComponent: {
                                  switch (modelData.icon) {
                                      case "widgets": return widgetsComp
@@ -546,7 +866,7 @@ index 3af010d..e2eb670 100644
                                      case "translate": return translatorComp
                                      case "bookmark_heart": return animeComp
                                      case "calendar_month": return animeScheduleComp
-@@ -830,7 +839,7 @@ Item {
+@@ -830,7 +841,7 @@ Item {
          }
  
          Component { id: widgetsComp; WidgetsView {} }

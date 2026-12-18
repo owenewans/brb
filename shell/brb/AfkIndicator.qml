@@ -11,7 +11,7 @@ import Quickshell
 
 /**
  * afk in the bar: the moon. Still when there is nothing to say, breathing with
- * the running command next to it while a turn goes on, and a lit chip when an
+ * "Working" next to it while a turn goes on, and a lit chip when an
  * answer waits. Hovering while sessions are busy/unseen shows a live session
  * popover; click opens the panel, right click opens Quick Ask, middle click stops.
  */
@@ -32,11 +32,12 @@ MouseArea {
         for (const s of Afk.unseenSessions) { if (!seen.has(s.id)) list.push({ session: s, state: "done" }) }
         return list
     }
+    // what afk is doing, in a word: the commands themselves are in the panel
     readonly property string label: {
-        if (root.done) return Afk.nameFor(Afk.unseenSessions[0])
-        if (!root.working) return ""
-        if (Afk.running && Afk.activity) return Afk.activity
-        return Afk.nameFor(Afk.busySessions[0])
+        const count = n => n > 1 ? ` · ${n}` : ""
+        if (root.done) return Translation.tr("Ready") + count(Afk.unseenSessions.length)
+        if (root.working) return Translation.tr("Working") + count(Afk.busySessions.length)
+        return ""
     }
 
     property bool popoverOpen: false
@@ -70,7 +71,7 @@ MouseArea {
             GlobalStates.sidebarLeftOpen = false
             return
         }
-        const waiting = Afk.unseenSessions[0] ?? Afk.busySessions[0]
+        const waiting = Afk.unseenSessions[0]
         if (waiting && waiting.id !== Afk.sid) Afk.openSession(waiting.id)
         Afk.reveal()
     }

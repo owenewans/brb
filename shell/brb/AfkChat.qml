@@ -51,6 +51,7 @@ Item {
             input.forceActiveFocus()
         }
         function onScrollRequested() { Qt.callLater(list.toEnd) }
+        function onHeard(text) { if (root.onScreen && !root.detached) root.hear(text) }
         function onRefused(text) { if (!input.text) input.text = Afk.splitContext(text).text }
     }
     function hear(text): void {
@@ -196,6 +197,25 @@ Item {
                                 return parts.join(" · ")
                             }
                         }
+                    }
+                    RippleButton {
+                        id: pin
+                        readonly property bool on: Config.options?.material?.sidebar?.left?.pinned ?? false
+                        visible: !root.detached
+                        implicitWidth: 34
+                        implicitHeight: 34
+                        buttonRadius: Appearance.rounding.full
+                        toggled: pin.on
+                        colBackgroundHover: Appearance.colLayer2Hover
+                        onClicked: Config.setNestedValue("material.sidebar.left.pinned", !pin.on)
+                        contentItem: MaterialSymbol {
+                            anchors.centerIn: parent
+                            text: pin.on ? "keep" : "keep_off"
+                            fill: pin.on ? 1 : 0
+                            iconSize: Appearance.font.pixelSize.larger
+                            color: pin.on ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer2
+                        }
+                        StyledToolTip { text: pin.on ? Translation.tr("Pinned: stays beside the windows · click to let it go") : Translation.tr("Pin the panel beside the windows") }
                     }
                     RippleButton {
                         implicitWidth: 34
@@ -368,45 +388,6 @@ Item {
                             spacing: 8
                             MaterialSymbol { text: "login"; iconSize: Appearance.font.pixelSize.larger; color: Appearance.colors.colOnPrimary }
                             StyledText { text: Translation.tr("Sign in"); font.weight: Font.Medium; color: Appearance.colors.colOnPrimary }
-                        }
-                    }
-                }
-
-                // Asked about something on the screen: one click is often enough.
-                Flow {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.maximumWidth: parent.width
-                    Layout.preferredWidth: Math.min(parent.width, quick.width)
-                    Layout.topMargin: 6
-                    visible: Afk.context !== null
-                    spacing: 6
-                    Row {
-                        id: quick
-                        spacing: 6
-                        Repeater {
-                            // what one usually wants from a command's output, a picture, a piece of text
-                            model: Afk.context?.kind === "term" ? [["lightbulb", Translation.tr("Explain")], ["build", Translation.tr("Fix it")], ["east", Translation.tr("What next?")]]
-                                : Afk.context?.kind === "shot" ? [["lightbulb", Translation.tr("Explain")], ["text_fields", Translation.tr("Write out the text")], ["translate", Translation.tr("Translate")]]
-                                : [["lightbulb", Translation.tr("Explain")], ["build", Translation.tr("Fix it")], ["translate", Translation.tr("Translate")], ["short_text", Translation.tr("Shorten")]]
-                            RippleButton {
-                                id: quickButton
-                                required property var modelData
-                                implicitWidth: quickRow.implicitWidth + 22
-                                implicitHeight: 34
-                                buttonRadius: Appearance.rounding.full
-                                colBackground: Appearance.colors.colSecondaryContainer
-                                colBackgroundHover: Appearance.colors.colSecondaryContainerHover
-                                onClicked: Afk.send(modelData[1])
-                                contentItem: Item {
-                                    RowLayout {
-                                        id: quickRow
-                                        anchors.centerIn: parent
-                                        spacing: 5
-                                        MaterialSymbol { text: quickButton.modelData[0]; iconSize: Appearance.font.pixelSize.normal; color: Appearance.colors.colOnSecondaryContainer }
-                                        StyledText { text: quickButton.modelData[1]; font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colOnSecondaryContainer }
-                                    }
-                                }
-                            }
                         }
                     }
                 }
@@ -1063,7 +1044,7 @@ Item {
                 if printf '%s\n' "$types" | grep -qx "$m"; then mime=$m; break; fi
             done
             if [ -n "$mime" ]; then
-                ext=${mime#image/}; [ "$ext" = jpeg ] && ext=jpg
+                ext=\${mime#image/}; [ "$ext" = jpeg ] && ext=jpg
                 mkdir -p "$1/files"; dir=$(mktemp -d "$1/files/XXXXXX")
                 if wl-paste --type "$mime" > "$dir/pasted.$ext" 2>/dev/null && [ -s "$dir/pasted.$ext" ]; then
                     echo files; echo "$dir/pasted.$ext"; exit

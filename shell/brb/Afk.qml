@@ -47,6 +47,12 @@ Singleton {
 
     property bool watching: false       // the panel is on screen
     property var unseen: ({})           // sessions that finished while nobody looked
+    // afk's own window in front: the person reads the answers there, so nothing is left to announce here
+    readonly property bool appInFront: (NiriService.activeWindow?.app_id ?? "") === "afk"
+    onAppInFrontChanged: if (root.appInFront) {
+        root.unseen = ({})
+        root.peekData = null
+    }
     readonly property var busySessions: root.sessions.filter(s => s.running)
     readonly property var unseenSessions: root.sessions.filter(s => !s.running && root.unseen[s.id])
     readonly property string phase: root.busySessions.length > 0 ? "working"
@@ -103,6 +109,7 @@ Singleton {
     signal finished(string id)
     signal scrollRequested()
     signal focusRequested()
+    signal heard(string text)           // words dictated while the panel had the keyboard
     property bool tabWanted: false      // the sidebar picks it up, even one just being built
 
     // ─── Words ──────────────────────────────────────────────────────────
@@ -164,8 +171,20 @@ Singleton {
     }
     function reveal(): void {
         root.tabWanted = true
+        root._grabWindow = NiriService.activeWindow?.id ?? null
+        GlobalStates.sidebarLeftKeyGrab = true
         GlobalStates.sidebarLeftOpen = true
         Qt.callLater(() => root.focusRequested())
+    }
+    // Pinned, the panel has the keyboard from the moment it is called up until the question is sent or another
+    // window comes to the front; after that a click into it brings the keyboard back.
+    property var _grabWindow: null
+    Connections {
+        target: NiriService
+        function onActiveWindowChanged(): void {
+            const id = NiriService.activeWindow?.id ?? null
+            if (id !== null && id !== root._grabWindow) GlobalStates.sidebarLeftKeyGrab = false
+        }
     }
 
     function newSession(dir): void {
@@ -177,7 +196,7 @@ Singleton {
         root.running = false
         root.meter = null
         root.queued = null
-        root.workdir = dir || Quickshell.env("HOME")
+        root.workdir = dir || root.context?.dir || Quickshell.env("HOME")
         root.focusRequested()
     }
 
@@ -193,6 +212,7 @@ Singleton {
         root.files = []
         root.context = null
         const message = { text: root._compose(text.trim(), context), files: files }
+        GlobalStates.sidebarLeftKeyGrab = false
         if (root.running || root._sending || root._want) {
             if (root.queued) message.text = `${root.queued.text}\n\n${message.text}`
             root.queued = { text: message.text, files: (root.queued?.files ?? []).concat(message.files) }
@@ -499,7 +519,7 @@ Singleton {
         else root._ended(root.sid)
     }
     function _ended(id: string): void {
-        const seen = (root.watching && id === root.sid) || (GlobalStates.afkSpotlightOpen && id === root.sid)
+        const seen = (root.watching && id === root.sid) || (GlobalStates.afkSpotlightOpen && id === root.sid) || root.appInFront
         if (!seen) {
             root.unseen = Object.assign({}, root.unseen, { [id]: true })
             Audio.playEvent("select")
@@ -784,6 +804,10 @@ Singleton {
             root.reveal()
         }
         function stop(): void { root.stop() }
+        // Pin the panel beside the windows, or let it go
+        function pin(): void {
+            Config.setNestedValue("material.sidebar.left.pinned", !(Config.options?.material?.sidebar?.left?.pinned ?? false))
+        }
         // A JSON file afk-grab wrote: where the question comes from and about what.
         function grab(path: string): void {
             grabFile.path = ""
@@ -803,14 +827,27 @@ Singleton {
             return JSON.stringify({ phase: root.phase, online: root.online, session: root.sid, running: root.running, items: root.items.length, activity: root.activity, notice: root.notice })
         }
     }
+    property string _grabbed: ""
     FileView {
         id: grabFile
         onLoaded: {
             let got
             try { got = JSON.parse(grabFile.text()) } catch (e) { return }
-            root.newSession(got.dir)
-            root.context = got.text ? { kind: got.kind, app: got.app, title: got.title, text: got.text } : null
-            root.files = got.file ? [got.file] : []
+            // Super+A with the selection it brought the last time: nothing new was selected, the key was pressed
+            // to see afk or to put it away. (The mouse selection lives on long after it was made.)
+            const keyed = (got.mode ?? "text") === "text"
+            const old = keyed && !got.file && (got.text ?? "") === root._grabbed
+            if (keyed) root._grabbed = got.text ?? ""
+            if (old) {
+                if (GlobalStates.sidebarLeftOpen && root.watching) GlobalStates.sidebarLeftOpen = false
+                else root.reveal()
+                return
+            }
+            // The conversation on screen stays where it was: what was grabbed waits by the input, for it or
+            // for a new session (Ctrl+N), which then works in the folder it came from.
+            root.context = got.text ? { kind: got.kind, app: got.app, title: got.title, text: got.text, dir: got.dir } : null
+            if (got.file && !root.files.includes(got.file)) root.files = root.files.concat([got.file])
+            if (!root.sid && root.items.length === 0 && got.dir) root.workdir = got.dir
             root.reveal()
         }
     }

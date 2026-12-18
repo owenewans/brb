@@ -103,9 +103,10 @@ esac
 
 [ -s "$run/text" ] || [ -n "$file" ] || exec inir afk toggle
 
-jq -n --arg kind "$kind" --arg app "$app" --arg title "$title" --arg dir "$dir" --arg file "$file" \
+# mode tells the panel how it was asked: by the key (text), which may bring the same old selection again, or on purpose
+jq -n --arg mode "$mode" --arg kind "$kind" --arg app "$app" --arg title "$title" --arg dir "$dir" --arg file "$file" \
     --rawfile text "$run/text" \
-    '{kind: $kind, app: $app, title: $title, dir: $dir, text: $text} + (if $file == "" then {} else {file: $file} end)' \
+    '{mode: $mode, kind: $kind, app: $app, title: $title, dir: $dir, text: $text} + (if $file == "" then {} else {file: $file} end)' \
     >"$run/ctx.new"
 mv "$run/ctx.new" "$run/ctx.json"
 exec inir afk grab "$run/ctx.json"
