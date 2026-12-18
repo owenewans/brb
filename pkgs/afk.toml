@@ -1,23 +1,18 @@
 name = "afk"
-version = "0.1.2.20261216"
-rev = 17
+version = "0.1.2.20261218"
+rev = 1
 desc = "your agent: afk, afkd and the afk-gui window"
 home = "https://github.com/owenewans/afk"
 # repo is empty on purpose: main is ahead of the last tag, and brb up would install the tag.
 # to update, change the commit and sha256 below
 
-src = [{ url = "https://github.com/owenewans/afk/archive/dca402f9226622e3276e2a29f967fbba0e20d04c.tar.gz", sha256 = "c3e14dfef085eecf7022e4c0aa78ee424b3f43bae372b418af867f5093c5b885" }]
+src = [{ url = "https://github.com/owenewans/afk/archive/50e416f3e6b585883cd89bc2ea13f340a82b959a.tar.gz", sha256 = "c7d055cd60a47b70f48f78d03f6e4396436020677f77388d0a480d953c69c1db" }]
 
-deps = ["libwebkitgtk60", "gtk4", "bash", "ripgrep"]
+deps = ["chromium", "libwebkitgtk60", "gtk4", "bash", "ripgrep"]
 needs = ["go", "base-devel", "pkg-config", "libwebkitgtk60-devel", "gtk4-devel"]
 
 build = '''
 cd afk-*/
-# once a patch is merged into main, its step is simply skipped.
-# plain.patch: `afk -plain -p -`, a question with no tools, for the shell's Transform
-for p in desktop plain paste perf; do
-    patch -p1 -R --dry-run -s -f <"$PKG/$p.patch" >/dev/null || patch -p1 <"$PKG/$p.patch"
-done
 export GOFLAGS=-trimpath
 go build -ldflags '-s -w' -o bin/ ./cmd/afk ./cmd/afkd
 CGO_ENABLED=1 go build -ldflags '-s -w' -tags desktop -o bin/ ./cmd/afk-gui

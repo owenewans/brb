@@ -21,11 +21,13 @@ Rectangle {
     property string placeholder: Translation.tr("Search")
     property var rows: []
     property bool renamable: false
+    property bool pinnable: false
     property Component footer: null
     property alias actions: actionRow.data
 
     signal picked(string id)
     signal renamed(string id, string name)
+    signal pinnedToggled(string id, bool pinned)
     signal requestClose()
 
     readonly property var found: {
@@ -250,6 +252,12 @@ Rectangle {
                                 }
                                 Keys.onEscapePressed: row.renaming = false
                             }
+                            MaterialSymbol {
+                                visible: (row.modelData.pinned ?? false) && !(row.modelData.busy ?? false) && !(button.buttonHovered && (root.renamable || root.pinnable))
+                                text: "keep"
+                                iconSize: Appearance.font.pixelSize.small
+                                color: button.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colMetadataText
+                            }
                             Rectangle {
                                 visible: row.modelData.fresh ?? false
                                 implicitWidth: 8
@@ -258,10 +266,24 @@ Rectangle {
                                 color: Appearance.colors.colPrimary
                             }
                             StyledText {
-                                visible: text !== "" && !(button.buttonHovered && root.renamable)
+                                visible: text !== "" && !(button.buttonHovered && (root.renamable || root.pinnable))
                                 text: row.modelData.hint ?? ""
                                 font.pixelSize: Appearance.font.pixelSize.smaller
                                 color: button.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colMetadataText
+                            }
+                            RippleButton {
+                                visible: root.pinnable && (button.buttonHovered || buttonHovered) && !row.renaming
+                                implicitWidth: 28
+                                implicitHeight: 28
+                                buttonRadius: Appearance.rounding.full
+                                onClicked: root.pinnedToggled(row.modelData.id, !(row.modelData.pinned ?? false))
+                                contentItem: MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    text: "keep"
+                                    fill: (row.modelData.pinned ?? false) ? 1 : 0
+                                    iconSize: Appearance.font.pixelSize.normal
+                                    color: (row.modelData.pinned ?? false) ? Appearance.colors.colPrimary : Appearance.colMetadataText
+                                }
                             }
                             RippleButton {
                                 visible: root.renamable && (button.buttonHovered || buttonHovered) && !row.renaming

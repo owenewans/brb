@@ -46,15 +46,17 @@ Singleton {
     property var queued: null           // written while a turn runs, sent after it
 
     property bool watching: false       // the panel is on screen
-    property var unseen: ({})           // sessions that finished while nobody looked
-    // afk's own window in front: the person reads the answers there, so nothing is left to announce here
-    readonly property bool appInFront: (NiriService.activeWindow?.app_id ?? "") === "afk"
-    onAppInFrontChanged: if (root.appInFront) {
-        root.unseen = ({})
-        root.peekData = null
+    // Synced with afkd (and through it with the GUI and TUI): true for finished sessions not yet viewed anywhere.
+    readonly property var unseen: {
+        const m = ({})
+        for (const s of root.sessions) if (!s.running && s.unseen) m[s.id] = true
+        return m
     }
+    // afk's own window in front: hide the floating peek card; the GUI marks the viewed session seen via afkd
+    readonly property bool appInFront: (NiriService.activeWindow?.app_id ?? "") === "afk"
+    onAppInFrontChanged: if (root.appInFront) root.peekData = null
     readonly property var busySessions: root.sessions.filter(s => s.running)
-    readonly property var unseenSessions: root.sessions.filter(s => !s.running && root.unseen[s.id])
+    readonly property var unseenSessions: root.sessions.filter(s => !s.running && s.unseen)
     readonly property string phase: root.busySessions.length > 0 ? "working"
         : root.unseenSessions.length > 0 ? "done" : "idle"
 
@@ -261,6 +263,15 @@ Singleton {
         const s = root.sessions.find(x => x.id === id)
         if (s && name.trim()) root.call("session.rename", { id: id, name: name.trim(), icon: s.icon })
     }
+    function pin(id: string, pinned: bool): void {
+        const s = root.sessions.find(x => x.id === id)
+        if (!s) return
+        root.sessions = root._sortSessions(root.sessions.map(x => x.id === id ? Object.assign({}, x, { pinned: pinned }) : x))
+        root.call("session.pin", { id: id, pinned: pinned }, null, msg => {
+            root.sessions = root._sortSessions(root.sessions.map(x => x.id === id ? Object.assign({}, x, { pinned: !pinned }) : x))
+            root._say(msg)
+        })
+    }
     function setModel(key: string): void {
         const cut = key.indexOf("/")
         root.config = Object.assign({}, root.config, { Model: key })
@@ -447,7 +458,8 @@ Singleton {
         root.missing = false
         root.call("config.get", null, res => root.config = res ?? ({}))
         root.call("session.list", null, res => {
-            root.sessions = (res ?? []).sort((a, b) => b.updated - a.updated)
+            root.sessions = root._sortSessions(res ?? [])
+            if (root.sid && !root.running && root._watchingSession(root.sid)) root._seen(root.sid)
         })
         root._refreshModels()
         if (root.sid) root._attach(root.sid)
@@ -501,42 +513,86 @@ Singleton {
     }
     signal signedIn()
 
+    function _sortSessions(list): var {
+        const rank = s => s.running ? 0 : s.pinned ? 1 : 2
+        return list.slice().sort((a, b) => rank(a) - rank(b) || b.updated - a.updated)
+    }
+    function _watchingSession(id: string): bool {
+        return !!id && id === root.sid && (root.watching || GlobalStates.afkSpotlightOpen)
+    }
     function _changed(session): void {
         const before = root.sessions.find(s => s.id === session.id)
-        root.sessions = [session].concat(root.sessions.filter(s => s.id !== session.id)).sort((a, b) => b.updated - a.updated)
-        if (session.id === root.sid && root.info)
-            root.info = Object.assign({}, root.info, { name: session.name, icon: session.icon, naming: session.naming })
-        if (before?.running && !session.running) root._ended(session.id)
-        else if (session.running) root._seen(session.id)
+        const next = Object.assign({}, session)
+        if (next.unseen && !next.running && root._watchingSession(next.id)) {
+            next.unseen = false
+            root.call("session.seen", { id: next.id }, null, () => {})
+        }
+        root.sessions = root._sortSessions([next].concat(root.sessions.filter(s => s.id !== next.id)))
+        if (next.id === root.sid && root.info)
+            root.info = Object.assign({}, root.info, { name: next.name, icon: next.icon, naming: next.naming, pinned: next.pinned, unseen: next.unseen })
+        if (!next.unseen && root.peekData?.sid === next.id) root.peekData = null
+        if (before?.running && !next.running) root._ended(next.id, !!next.unseen)
     }
     // Our own session: its events say it sooner than the list does.
     function _mark(running: bool): void {
         root.running = running
         const s = root.sessions.find(x => x.id === root.sid)
         if (!s || s.running === running) return
-        root.sessions = root.sessions.map(x => x === s ? Object.assign({}, s, { running: running }) : x)
-        if (running) root._seen(root.sid)
-        else root._ended(root.sid)
+        const unseen = !running && !root._watchingSession(root.sid)
+        root.sessions = root._sortSessions(root.sessions.map(x => x === s ? Object.assign({}, s, {
+            running: running, unseen: running ? false : unseen, updated: Math.floor(Date.now() / 1000)
+        }) : x))
+        if (!running) {
+            if (root._watchingSession(root.sid)) root._seen(root.sid)
+            else root._ended(root.sid, true)
+        }
     }
-    function _ended(id: string): void {
-        const seen = (root.watching && id === root.sid) || (GlobalStates.afkSpotlightOpen && id === root.sid) || root.appInFront
-        if (!seen) {
-            root.unseen = Object.assign({}, root.unseen, { [id]: true })
+    // Short grace window so if the CLI/TUI or GUI is already viewing the finished session
+    // and sends session.seen, the shell does not chime or pop a stale peek card.
+    property string _pendingPeekId: ""
+    Timer {
+        id: peekDelay
+        interval: 220
+        onTriggered: {
+            const id = root._pendingPeekId
+            root._pendingPeekId = ""
+            if (!id || root.appInFront || root._watchingSession(id)) return
+            const s = root.sessions.find(x => x.id === id)
+            if (!s || s.running || !s.unseen) return
             Audio.playEvent("select")
             const text = id === root.sid ? root.lastAnswerText : ""
-            root.peekData = { sid: id, title: root.nameFor(root.sessions.find(s => s.id === id)),
+            root.peekData = { sid: id, title: root.nameFor(s),
                 preview: root.plain(text).slice(0, 400), fullText: text, secs: id === root.sid ? (root._work?.secs ?? 0) : 0 }
+        }
+    }
+    function _ended(id: string, isUnseen: bool): void {
+        if (root._watchingSession(id)) {
+            root._seen(id)
+        } else if (isUnseen && !root.appInFront) {
+            root._pendingPeekId = id
+            peekDelay.restart()
         }
         root.finished(id)
     }
     function dismissPeek(): void { root.peekData = null }
     function _seen(id: string): void {
-        if (!root.unseen[id]) return
-        const next = Object.assign({}, root.unseen)
-        delete next[id]
-        root.unseen = next
+        if (!id) return
+        if (root.peekData?.sid === id) root.peekData = null
+        const s = root.sessions.find(x => x.id === id)
+        const had = !!(s?.unseen) || (root.info?.id === id && !!root.info?.unseen)
+        if (s?.unseen)
+            root.sessions = root.sessions.map(x => x.id === id ? Object.assign({}, x, { unseen: false }) : x)
+        if (root.info?.id === id && root.info?.unseen)
+            root.info = Object.assign({}, root.info, { unseen: false })
+        if (had && root.online) root.call("session.seen", { id: id }, null, () => {})
     }
-    onWatchingChanged: if (root.watching) root._seen(root.sid)
+    onWatchingChanged: if (root.watching && !root.running) root._seen(root.sid)
+    Connections {
+        target: GlobalStates
+        function onAfkSpotlightOpenChanged(): void {
+            if (GlobalStates.afkSpotlightOpen && !root.running) root._seen(root.sid)
+        }
+    }
 
     // Going through sessions quickly keeps one request in flight; events that
     // beat the reply wait for it.
@@ -550,7 +606,7 @@ Singleton {
             root._want = ""
             root.sid = id
             root.info = res.info
-            root._seen(id)
+            if (!res.info.running && root._watchingSession(id)) root._seen(id)
             root.shownLimit = 60
             root._replace(root._history(res.messages ?? [], res.info.running))
             root.running = res.info.running

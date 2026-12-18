@@ -431,6 +431,12 @@ Item {
                                     font.pixelSize: Appearance.font.pixelSize.small
                                     color: Appearance.colors.colOnLayer2
                                 }
+                                MaterialSymbol {
+                                    visible: (recentRow.modelData.pinned ?? false) && !recentRow.modelData.running
+                                    text: "keep"
+                                    iconSize: Appearance.font.pixelSize.small
+                                    color: Appearance.colMetadataText
+                                }
                                 Rectangle {
                                     visible: Afk.unseen[recentRow.modelData.id] ?? false
                                     implicitWidth: 8; implicitHeight: 8; radius: 4
@@ -456,8 +462,9 @@ Item {
                 title: Translation.tr("Sessions")
                 placeholder: Translation.tr("Search sessions")
                 renamable: true
+                pinnable: true
                 rows: open || visible ? Afk.sessions.map(s => ({
-                    id: s.id, title: Afk.nameFor(s), icon: Afk.iconFor(s), busy: s.running,
+                    id: s.id, title: Afk.nameFor(s), icon: Afk.iconFor(s), busy: s.running, pinned: s.pinned ?? false,
                     hint: s.running ? "" : Afk.ago(s.updated), active: s.id === Afk.sid, fresh: Afk.unseen[s.id] ?? false
                 })) : []
                 onPicked: id => {
@@ -465,6 +472,7 @@ Item {
                     root.closeSheet()
                 }
                 onRenamed: (id, name) => Afk.rename(id, name)
+                onPinnedToggled: (id, pinned) => Afk.pin(id, pinned)
                 onRequestClose: root.closeSheet()
             }
 
