@@ -84,6 +84,11 @@
       "name": "brb_fish_colors",
       "input": "brb/fish-colors.fish",
       "output": "~/.config/fish/conf.d/zz-brb-colors.fish"
+    },
+    {
+      "name": "brb_metrolist",
+      "input": "brb/metrolist.properties",
+      "output": "~/.config/metrolist/matugen.properties"
     }
   ]
 }

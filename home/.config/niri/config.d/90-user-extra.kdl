@@ -102,6 +102,12 @@ window-rule {
     default-window-height { fixed 720; }
 }
 window-rule {
+    match app-id="^Metrolist$"
+    open-floating true
+    default-column-width { fixed 1000; }
+    default-window-height { fixed 840; }
+}
+window-rule {
     match app-id="^com\\.github\\.wwmm\\.easyeffects$"
     match app-id="^org\\.gnome\\.(Loupe|FileRoller|Calculator)$"
     match app-id="^xdg-desktop-portal-gtk$"
