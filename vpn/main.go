@@ -270,9 +270,14 @@ func merged(st store, rt *Runtime) status {
 	return s
 }
 
-// watch prints the state whenever it changes, and keeps trying while the service is away
+// watch prints the state whenever it changes, and keeps trying while the service is away. The bar starts one
+// watcher and keeps it for the whole session, so it outlives an update of brb-vpn: when the program on disk is a
+// new one, the watcher goes on as that one, or it would read the servers the old way for the rest of the session
+// (after juicity came, the bar still said "juicity links are not supported").
 func watch(st store) {
+	self := thisProgram()
 	for {
+		self.goOnAsNew()
 		c, err := net.DialTimeout("unix", sockPath, 2*time.Second)
 		if err != nil {
 			printJSON(merged(st, nil))
@@ -286,6 +291,7 @@ func watch(st store) {
 			if err != nil {
 				break
 			}
+			self.goOnAsNew()
 			var rt Runtime
 			if json.Unmarshal(line, &rt) == nil {
 				printJSON(merged(st, &rt))
@@ -293,6 +299,42 @@ func watch(st store) {
 		}
 		c.Close()
 		time.Sleep(time.Second)
+	}
+}
+
+// program is the file this process was started from, as it was then
+type program struct {
+	path string
+	info os.FileInfo
+}
+
+func thisProgram() program {
+	path, err := os.Executable()
+	if err != nil {
+		return program{}
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return program{}
+	}
+	return program{path, info}
+}
+
+// replaced: a package manager writes the new file beside the old one and renames it over; a copy changes it in place
+func (p program) replaced() bool {
+	if p.info == nil {
+		return false
+	}
+	now, err := os.Stat(p.path)
+	if err != nil {
+		return false
+	}
+	return !os.SameFile(p.info, now) || !now.ModTime().Equal(p.info.ModTime()) || now.Size() != p.info.Size()
+}
+
+func (p program) goOnAsNew() {
+	if p.replaced() {
+		_ = syscall.Exec(p.path, os.Args, os.Environ())
 	}
 }
 

@@ -114,10 +114,15 @@ LazyLoader {
 
         Rectangle {
             id: card
+            // one grid for the whole card: plates start at pad, what is written on them at pad + inset
+            readonly property int pad: 16
+            readonly property int inset: 12
+            // every protocol badge is as wide as the widest one in the list, so the names line up
+            readonly property real kindWidth: Math.max(40, Math.ceil(kindProbe.implicitWidth) + 16)
             x: win.at.x
             y: win.at.y
-            width: Math.min(400, win.width - 24)
-            height: column.implicitHeight + 24
+            width: Math.min(420, win.width - 24)
+            height: column.implicitHeight + card.pad * 2
             radius: Appearance.rounding.large
             color: Appearance.colors.colLayer0
             border.width: 1
@@ -159,14 +164,23 @@ LazyLoader {
 
             MouseArea { anchors.fill: parent; onWheel: event => event.accepted = false }
 
+            StyledText {
+                id: kindProbe
+                visible: false
+                font.pixelSize: Appearance.font.pixelSize.smallest
+                font.weight: Font.Bold
+                text: root.nodes.map(n => root.kindLabel(n.kind)).reduce((a, b) => b.length > a.length ? b : a, "")
+            }
+
             ColumnLayout {
                 id: column
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-                spacing: 10
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: card.pad }
+                spacing: 12
 
                 // ------------------------------------------------ on, off and what it is doing
                 RowLayout {
                     Layout.fillWidth: true
+                    Layout.rightMargin: 4
                     spacing: 12
                     Rectangle {
                         implicitWidth: 44
@@ -223,7 +237,7 @@ LazyLoader {
                     id: fastest
                     Layout.fillWidth: true
                     visible: Vpn.brbHasServers
-                    implicitHeight: 52
+                    implicitHeight: 56
                     buttonRadius: Appearance.rounding.normal
                     readonly property bool chosen: (root.brb?.selected ?? "auto") === "auto"
                     readonly property bool navFocused: card.navIndex === 0
@@ -232,7 +246,7 @@ LazyLoader {
                     colBackgroundHover: chosen ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colLayer1Hover
                     onClicked: Vpn.brbRun(["select", "auto"])
                     contentItem: RowLayout {
-                        anchors { fill: parent; leftMargin: 14; rightMargin: 14 }
+                        anchors { fill: parent; leftMargin: card.inset; rightMargin: card.inset }
                         spacing: 12
                         MaterialSymbol {
                             text: "bolt"
@@ -272,7 +286,7 @@ LazyLoader {
                 StyledFlickable {
                     id: list
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(contentHeight, Math.max(180, win.height - 260))
+                    Layout.preferredHeight: Math.min(contentHeight, Math.max(180, win.height - 320))
                     visible: Vpn.brbHasServers
                     clip: true
                     contentHeight: groups.implicitHeight
@@ -281,7 +295,7 @@ LazyLoader {
                     ColumnLayout {
                         id: groups
                         width: list.width
-                        spacing: 2
+                        spacing: 12
                         Repeater {
                             model: root.groups
                             delegate: ColumnLayout {
@@ -292,11 +306,13 @@ LazyLoader {
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    Layout.topMargin: 6
-                                    Layout.leftMargin: 6
-                                    spacing: 4
+                                    Layout.leftMargin: card.inset
+                                    Layout.rightMargin: 4
+                                    Layout.bottomMargin: 4
+                                    spacing: 2
                                     ColumnLayout {
                                         Layout.fillWidth: true
+                                        Layout.rightMargin: 6
                                         spacing: 0
                                         StyledText {
                                             Layout.fillWidth: true
@@ -319,8 +335,8 @@ LazyLoader {
                                         visible: group.modelData.sub !== null
                                         text: "sync"
                                         iconSize: 18
-                                        implicitWidth: 30
-                                        implicitHeight: 30
+                                        implicitWidth: 32
+                                        implicitHeight: 32
                                         onClicked: Vpn.brbRun(["update", group.modelData.sub.id])
                                         StyledToolTip { text: Translation.tr("Update this subscription") }
                                     }
@@ -328,8 +344,8 @@ LazyLoader {
                                         visible: group.modelData.sub !== null
                                         text: "delete"
                                         iconSize: 18
-                                        implicitWidth: 30
-                                        implicitHeight: 30
+                                        implicitWidth: 32
+                                        implicitHeight: 32
                                         onClicked: { card.forceActiveFocus(); Vpn.brbRun(["remove", group.modelData.sub.id]) }
                                         StyledToolTip { text: Translation.tr("Remove the subscription and its servers") }
                                     }
@@ -343,26 +359,26 @@ LazyLoader {
                                         readonly property bool chosen: root.brb?.selected === row.modelData.id
                                         readonly property bool inUse: root.brb?.running === true && root.brb?.current === row.modelData.id
                                         readonly property bool usable: !row.modelData.error
+                                        readonly property bool removable: row.modelData.sub === "" && row.buttonHovered
                                         readonly property bool navFocused: card.navIndex > 0 && card.flatIds[card.navIndex] === row.modelData.id
                                         Layout.fillWidth: true
-                                        implicitHeight: 44
+                                        implicitHeight: 40
                                         opacity: row.usable ? 1 : 0.5
-                                        buttonRadius: Appearance.rounding.normal
+                                        buttonRadius: Appearance.rounding.small
                                         colBackground: row.chosen ? Appearance.colors.colSecondaryContainer
                                             : row.navFocused ? Appearance.colors.colLayer1Hover : "transparent"
                                         colBackgroundHover: row.chosen ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colLayer1Hover
                                         onClicked: if (row.usable) Vpn.brbRun(["select", row.modelData.id])
                                         StyledToolTip { text: row.modelData.error ?? "" }
                                         contentItem: RowLayout {
-                                            anchors { fill: parent; leftMargin: 10; rightMargin: 8 }
-                                            spacing: 10
+                                            anchors { fill: parent; leftMargin: card.inset; rightMargin: row.removable ? 6 : card.inset }
+                                            spacing: 12
                                             Rectangle {
-                                                implicitWidth: Math.max(kind.implicitWidth + 14, 40)
+                                                implicitWidth: card.kindWidth
                                                 implicitHeight: 20
                                                 radius: Appearance.rounding.full
                                                 color: row.modelData.kind === "hysteria2" ? Appearance.colors.colPrimaryContainer : Appearance.colors.colLayer2
                                                 StyledText {
-                                                    id: kind
                                                     anchors.centerIn: parent
                                                     text: root.kindLabel(row.modelData.kind)
                                                     font.pixelSize: Appearance.font.pixelSize.smallest
@@ -384,14 +400,14 @@ LazyLoader {
                                                 color: Appearance.colors.colPrimary
                                             }
                                             StyledText {
-                                                visible: row.usable && row.modelData.delay !== 0 && !(row.modelData.sub === "" && row.buttonHovered)
+                                                visible: row.usable && row.modelData.delay !== 0 && !row.removable
                                                 text: row.modelData.delay < 0 ? Translation.tr("no answer") : row.modelData.delay + " ms"
                                                 font.pixelSize: Appearance.font.pixelSize.smaller
-                                                font.features: { "tnum": 1 }
+                                                font.features: ({ "tnum": 1 })
                                                 color: root.delayColor(row.modelData.delay)
                                             }
                                             IconToolbarButton {
-                                                visible: row.modelData.sub === "" && row.buttonHovered
+                                                visible: row.removable
                                                 text: "close"
                                                 iconSize: 18
                                                 implicitWidth: 28
@@ -413,7 +429,7 @@ LazyLoader {
                     Layout.topMargin: 8
                     Layout.bottomMargin: 4
                     visible: !Vpn.brbHasServers
-                    spacing: 6
+                    spacing: 8
                     MaterialSymbol {
                         Layout.alignment: Qt.AlignHCenter
                         text: "travel_explore"
@@ -442,88 +458,112 @@ LazyLoader {
                     }
                 }
 
-                // ------------------------------------------------ paste
-                Rectangle {
+                // ------------------------------------------------ paste, add and measure, on one line
+                RowLayout {
                     Layout.fillWidth: true
-                    implicitHeight: 44
-                    radius: Appearance.rounding.full
-                    color: Appearance.colors.colLayer2
-                    border.width: field.activeFocus ? 2 : 0
-                    border.color: Appearance.colors.colPrimary
-                    RowLayout {
-                        anchors { fill: parent; leftMargin: 14; rightMargin: 4 }
-                        spacing: 8
-                        MaterialSymbol {
-                            text: "link"
-                            iconSize: Appearance.font.pixelSize.larger
-                            color: Appearance.colors.colSubtext
-                        }
-                        StyledTextInput {
-                            id: field
-                            Layout.fillWidth: true
-                            clip: true
-                            color: Appearance.colors.colOnLayer2
-                            font.pixelSize: Appearance.font.pixelSize.small
-                            onAccepted: add.clicked()
-                            StyledText {
-                                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                                visible: field.text.length === 0
-                                elide: Text.ElideRight
-                                text: Translation.tr("Subscription or hy2://, vless://… links")
-                                font.pixelSize: Appearance.font.pixelSize.small
+                    spacing: 8
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 44
+                        radius: Appearance.rounding.full
+                        color: Appearance.colors.colLayer2
+                        border.width: field.activeFocus ? 2 : 0
+                        border.color: Appearance.colors.colPrimary
+                        RowLayout {
+                            anchors { fill: parent; leftMargin: card.inset; rightMargin: 16 }
+                            spacing: 10
+                            MaterialSymbol {
+                                text: "link"
+                                iconSize: Appearance.font.pixelSize.larger
                                 color: Appearance.colors.colSubtext
                             }
-                        }
-                        RippleButton {
-                            id: add
-                            implicitWidth: 36
-                            implicitHeight: 36
-                            buttonRadius: Appearance.rounding.full
-                            enabled: field.text.trim().length > 0 && !Vpn.adding
-                            colBackground: enabled ? Appearance.colors.colPrimary : "transparent"
-                            colBackgroundHover: Appearance.colors.colPrimaryHover
-                            onClicked: { Vpn.brbAdd(field.text); field.text = "" }
-                            contentItem: Item {
-                                MaterialLoadingIndicator {
-                                    anchors.centerIn: parent
-                                    visible: Vpn.adding
-                                    loading: visible
-                                    implicitSize: 24
-                                }
-                                MaterialSymbol {
-                                    anchors.centerIn: parent
-                                    visible: !Vpn.adding
-                                    text: "add"
-                                    iconSize: Appearance.font.pixelSize.larger
-                                    color: add.enabled ? Appearance.colors.colOnPrimary : Appearance.colors.colSubtext
+                            StyledTextInput {
+                                id: field
+                                Layout.fillWidth: true
+                                clip: true
+                                color: Appearance.colors.colOnLayer2
+                                font.pixelSize: Appearance.font.pixelSize.small
+                                onAccepted: add.clicked()
+                                StyledText {
+                                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                                    visible: field.text.length === 0
+                                    elide: Text.ElideRight
+                                    text: Translation.tr("Subscription or server links")
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    color: Appearance.colors.colSubtext
                                 }
                             }
                         }
+                    }
+                    RippleButton {
+                        id: add
+                        implicitWidth: 44
+                        implicitHeight: 44
+                        buttonRadius: Appearance.rounding.full
+                        enabled: field.text.trim().length > 0 && !Vpn.adding
+                        colBackground: enabled ? Appearance.colors.colPrimary : Appearance.colors.colLayer2
+                        colBackgroundHover: enabled ? Appearance.colors.colPrimaryHover : Appearance.colors.colLayer2
+                        onClicked: { if (!enabled) return; Vpn.brbAdd(field.text); field.text = "" }
+                        contentItem: Item {
+                            MaterialLoadingIndicator {
+                                anchors.centerIn: parent
+                                visible: Vpn.adding
+                                loading: visible
+                                implicitSize: 24
+                            }
+                            MaterialSymbol {
+                                anchors.centerIn: parent
+                                visible: !Vpn.adding
+                                text: "add"
+                                iconSize: Appearance.font.pixelSize.huge
+                                color: add.enabled ? Appearance.colors.colOnPrimary : Appearance.colors.colSubtext
+                            }
+                        }
+                        StyledToolTip { text: Translation.tr("Add") }
+                    }
+                    RippleButton {
+                        id: ping
+                        readonly property bool testing: root.brb?.testing === true
+                        visible: Vpn.brbHasServers
+                        implicitWidth: 44
+                        implicitHeight: 44
+                        buttonRadius: Appearance.rounding.full
+                        enabled: !testing && root.brb?.service !== false
+                        colBackground: Appearance.colors.colSecondaryContainer
+                        colBackgroundHover: Appearance.colors.colSecondaryContainerHover
+                        onClicked: { if (enabled) Vpn.brbTest() }
+                        contentItem: Item {
+                            MaterialLoadingIndicator {
+                                anchors.centerIn: parent
+                                visible: ping.testing
+                                loading: visible
+                                implicitSize: 24
+                            }
+                            MaterialSymbol {
+                                anchors.centerIn: parent
+                                visible: !ping.testing
+                                text: "speed"
+                                iconSize: Appearance.font.pixelSize.huge
+                                color: Appearance.colors.colOnSecondaryContainer
+                            }
+                        }
+                        StyledToolTip { text: ping.testing ? Translation.tr("Testing…") : Translation.tr("Test speed") }
                     }
                 }
 
-                // ------------------------------------------------ what happened, and the tests
-                RowLayout {
+                // ------------------------------------------------ what happened
+                StyledText {
+                    id: message
                     Layout.fillWidth: true
-                    visible: message.text.length > 0 || Vpn.brbHasServers
-                    spacing: 6
-                    StyledText {
-                        id: message
-                        Layout.fillWidth: true
-                        text: Vpn.lastError || (Vpn.blocked ? root.brb.error : Vpn.brbMessage)
-                        wrapMode: Text.WordWrap
-                        maximumLineCount: 3
-                        elide: Text.ElideRight
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Vpn.lastError || Vpn.blocked ? Appearance.colors.colError : Appearance.colors.colSubtext
-                    }
-                    RippleButtonWithIcon {
-                        visible: Vpn.brbHasServers
-                        materialIcon: root.brb?.testing ? "hourglass_top" : "speed"
-                        mainText: root.brb?.testing ? Translation.tr("Testing…") : Translation.tr("Test speed")
-                        enabled: root.brb?.testing !== true && root.brb?.service !== false
-                        onClicked: Vpn.brbTest()
-                    }
+                    Layout.leftMargin: card.inset
+                    Layout.rightMargin: card.inset
+                    visible: text.length > 0
+                    text: Vpn.lastError || (Vpn.blocked ? root.brb.error : Vpn.brbMessage)
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: Vpn.lastError || Vpn.blocked ? Appearance.colors.colError : Appearance.colors.colSubtext
                 }
             }
         }

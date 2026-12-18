@@ -176,7 +176,6 @@ func (h *Hysteria) config(port int) map[string]any {
 	return c
 }
 
-
 // Juicity is what juicity-client needs from a juicity:// link.
 type Juicity struct {
 	Server                string
