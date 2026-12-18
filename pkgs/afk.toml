@@ -1,12 +1,12 @@
 name = "afk"
 version = "0.1.2.20261218"
-rev = 1
+rev = 2
 desc = "your agent: afk, afkd and the afk-gui window"
 home = "https://github.com/owenewans/afk"
 # repo is empty on purpose: main is ahead of the last tag, and brb up would install the tag.
 # to update, change the commit and sha256 below
 
-src = [{ url = "https://github.com/owenewans/afk/archive/50e416f3e6b585883cd89bc2ea13f340a82b959a.tar.gz", sha256 = "c7d055cd60a47b70f48f78d03f6e4396436020677f77388d0a480d953c69c1db" }]
+src = [{ url = "https://github.com/owenewans/afk/archive/8f0ea9d8383816681317e7523615d2a68df01b70.tar.gz", sha256 = "a839dac6ecc6fec033d3470c83f3bc14458dd4922f2a999ea8bcb04dacaf18a8" }]
 
 deps = ["chromium", "libwebkitgtk60", "gtk4", "bash", "ripgrep"]
 needs = ["go", "base-devel", "pkg-config", "libwebkitgtk60-devel", "gtk4-devel"]
